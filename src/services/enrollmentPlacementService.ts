@@ -71,6 +71,7 @@ export interface AdmissionEvidence {
   acceptedAt: string;
 }
 export const placementGate = {
+ async detail({id}:{id:number|null},signal?:AbortSignal):Promise<PlacementException|null>{return id===null?null:(await api.get<PlacementException>('/academic/placement-exceptions/'+id,{signal})).data;},
   async preview(
     { context }: { context: PlacementContext | null },
     signal?: AbortSignal,

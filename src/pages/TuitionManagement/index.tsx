@@ -1,4 +1,6 @@
+import ReceiptFollowUp from '../../components/Common/Finance/ReceiptFollowUp';
 import {managementClasses} from '../../services/managementOptions';
+import EnrollmentTuition from './EnrollmentTuition';
 import {effectiveBranch,scopeLabel as managementScopeLabel} from '../../utils/managementScope';
 import { ContextLink } from '../../components/Common/ContextLink';
 import { RelatedOnlineOrders } from '../../components/Common/Finance/RelatedOnlineOrders';
@@ -34,7 +36,8 @@ async function loadReceipts({ tuitionId, page }: {
         ? null
         : paymentService.list({ tuitionId, page, size: 10 }, signal);
 }
-export default function TuitionManagement() {
+export default function TuitionManagement(){const [params]=useSearchParams();const id=positiveId(params.get('enrollmentId'));if(params.has('enrollmentId')&&!id)return <ManagementLayout title="Học phí của đăng ký" description="Mở đúng khoản học phí từ hồ sơ hoặc đăng ký học."><Alert type="warning" showIcon title="Đường dẫn đăng ký không hợp lệ" description="Vui lòng mở lại từ đăng ký hoặc hồ sơ học viên."/></ManagementLayout>;return id?<EnrollmentTuition key={id} id={id}/>:<TuitionList/>;}
+function TuitionList() {
     const { user } = useAuth();
     const financial = usePendingFinance();
     const { message } = App.useApp();
@@ -391,7 +394,7 @@ export default function TuitionManagement() {
           </>)}
       </Drawer>
       <Drawer open={receipt !== null} title="Phiếu thu" size={680} onClose={() => setReceipt(null)}>
-        {receipt && <ReceiptDetails receipt={receipt}/>}
+        {receipt && <><ReceiptDetails receipt={receipt}/><ReceiptFollowUp receipt={receipt}/></>}
       </Drawer>
       {adjust && (<AdjustmentForm tuition={adjust} onClose={() => setAdjust(null)} onSaved={() => {
                 setAdjust(null);
@@ -404,6 +407,6 @@ export default function TuitionManagement() {
                 refresh();
                 message.success("Đã xác nhận yêu cầu tài chính.");
             }}/>)}
-      {collect && (<PaymentFlow tuitionId={collect.id} onClose={() => setCollect(null)} onSaved={paid}/>)}
+      {collect && (<PaymentFlow tuitionId={collect.id} onClose={() => {setCollect(null);refresh();}} onSaved={paid}/>)}
     </ManagementLayout>);
 }

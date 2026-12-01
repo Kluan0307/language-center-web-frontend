@@ -1,3 +1,4 @@
+import {allowedEnrollmentIntents,enrollmentIntents,type EnrollmentIntent} from '../../utils/managementJourney';
 import {scopeLabel as pageScopeLabel} from '../../utils/managementScope';
 import TableActions from '../../components/Common/TableActions';
 import {
@@ -21,7 +22,7 @@ import {
   Typography,
 } from "antd";
 import type { TableColumnsType } from "antd";
-import { ArrowRightLeft, Eye, Plus, RefreshCw } from "lucide-react";
+import { Eye, Plus, RefreshCw } from "lucide-react";
 import {
   ManagementLayout,
   Filters,
@@ -38,7 +39,6 @@ import {
 } from "../../services/admissionsService";
 import { branchLabel, money, businessDate } from "../../utils/academic";
 import {
-  nextStudyStates,
   positiveId,
   STUDY_LABELS,
 } from "../../utils/admissions";
@@ -87,10 +87,13 @@ export default function EnrollmentPage() {
     id: selectedId,
   });
   const [search, setSearch] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [manualCreateOpen,setManualCreateOpen]=useState(false);
+  const createOpen=manualCreateOpen||params.get('start')==='1';
+  function setCreateOpen(open:boolean){setManualCreateOpen(open);if(!open)setParams(p=>{const n=new URLSearchParams(p);n.delete('start');return n;});}
   const [action, setAction] = useState<{
     record: EnrollmentDto;
     mode: "status" | "transfer";
+    intent:EnrollmentIntent;
   } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   function refresh() {
@@ -101,10 +104,7 @@ export default function EnrollmentPage() {
     selectedStudent.reload();
   }
   function focus(record: EnrollmentDto) {
-    setParams({
-      studentId: String(record.studentId),
-      enrollmentId: String(record.id),
-    });
+    setParams(p=>{const n=new URLSearchParams(p);n.set('studentId',String(record.studentId));n.set('enrollmentId',String(record.id));n.set('branchId',String(record.branchId));n.delete('classId');n.delete('start');return n;});
     setQuery((q) => ({
       ...q,
       page: 0,
@@ -133,7 +133,7 @@ export default function EnrollmentPage() {
         message.success("Đã xác nhận học phí được tạo.");
       else
         message.warning(
-          "Đăng ký vẫn được giữ. Chưa tạo được học phí; hãy kiểm tra Finance rồi thử lại.",
+          "Đăng ký vẫn được giữ. Chưa tạo được học phí; hãy kiểm tra kết nối dịch vụ học phí rồi thử lại.",
         );
       refresh();
     } catch (e) {
@@ -144,20 +144,7 @@ export default function EnrollmentPage() {
   }
   const actions = (record: EnrollmentDto, includeView = true) => (
     <TableActions items={[
-        ...((nextStudyStates(record.studyStatus).length > 0) ? ([
-            {
-                key: "action-1", label: record.studyStatus === "RESERVED" ? "Học lại / ngừng" : "Trạng thái", onClick: () => setAction({
-                    record, mode: "status"
-                })
-            }
-        ]) : []), ...(((record.studyStatus === "STUDYING" ||
-            record.studyStatus === "RESERVED")) ? ([
-            {
-                key: "action-2", label: "Chuyển lớp", icon: <ArrowRightLeft size={14}/>, onClick: () => setAction({
-                    record, mode: "transfer"
-                })
-            }
-        ]) : []), ...((record.tuitionDelivery !== "CREATED") ? ([
+        ...allowedEnrollmentIntents(record.studyStatus).filter(intent=>includeView||record.studyStatus!=="RESERVED"||intent!=="resume").map(intent=>({key:intent,label:enrollmentIntents[intent].label,danger:intent==='drop',onClick:()=>setAction({record,mode:intent==='transfer'?'transfer':'status',intent})})), ...((record.tuitionDelivery !== "CREATED") ? ([
             {
                 key: "action-3", label: "Thử tạo học phí", disabled: busyId !== null, loading: busyId === record.id, onClick: () => void retry(record)
             }
@@ -384,7 +371,7 @@ export default function EnrollmentPage() {
         />}
       </Card>
       <Card title="Đề nghị ngoại lệ phân lớp">
-        <ExceptionList studentId={studentId} classId={classId} />
+        <ExceptionList exceptionId={positiveId(params.get("exceptionId"))} studentId={studentId} classId={classId} />
       </Card>
       <Drawer
         open={selectedId !== null}
@@ -402,8 +389,11 @@ export default function EnrollmentPage() {
         <LoadError error={detail.error} reload={detail.reload} />
         {record && (
           <>
-            <Space wrap style={{ marginBottom: 16 }}>
-              {actions(record, false)}
+            <Alert style={{marginBottom:16}} type="info" showIcon title={record.studyStatus==='RESERVED'?'Đăng ký đang bảo lưu':record.studyStatus==='STUDYING'?'Đăng ký đang học':'Đăng ký đã kết thúc'} description={record.studyStatus==='RESERVED'?'Chọn tiếp tục học để kiểm tra lại điều kiện và lịch trước khi quay lại lớp. Học phí cũ vẫn được giữ.':record.studyStatus==='STUDYING'?'Theo dõi học phí hoặc mở menu để bảo lưu, chuyển lớp, ngừng học. Hoàn thành học vụ được xác nhận bằng kết quả học tập bên dưới.':'Xem lịch sử và học phí của lần đăng ký này. Đăng ký kết thúc không đồng nghĩa đã thanh toán đủ.'}/>
+            <Space wrap style={{marginBottom:16}}>
+             {record.studyStatus==='RESERVED'&&<Button type="primary" onClick={()=>setAction({record,mode:'status',intent:'resume'})}>Tiếp tục học</Button>}
+             <Link to={'/tuition?enrollmentId='+record.id+'&studentId='+record.studentId+'&branchId='+record.branchId}><Button type={record.studyStatus==='STUDYING'?'primary':'default'}>{record.studyStatus==='STUDYING'?'Kiểm tra và thu học phí':'Xem học phí'}</Button></Link>
+             {actions(record,false)}
             </Space>
             {record.tuitionDelivery !== "CREATED" && (
               <Alert
@@ -411,7 +401,7 @@ export default function EnrollmentPage() {
                 type={record.tuitionDelivery === "FAILED" ? "warning" : "info"}
                 style={{ marginBottom: 16 }}
                 title="Đăng ký đã được lưu, học phí chưa được xác nhận tạo thành công"
-                description="Không ghi danh lại. Hãy tải lại để kiểm tra hoặc thử tạo học phí sau khi Finance hoạt động."
+                description="Không ghi danh lại. Hãy tải lại để kiểm tra hoặc thử tạo học phí khi dịch vụ học phí kết nối lại."
               />
             )}
             <CompletionPanel
@@ -497,7 +487,7 @@ export default function EnrollmentPage() {
             />
             {record.tuitionDelivery === "CREATED" && (
               <Link
-                to={`/tuition?studentId=${record.studentId}&enrollmentId=${record.billingEnrollmentId ?? record.id}`}
+                to={`/tuition?studentId=${record.studentId}&enrollmentId=${record.id}&branchId=${record.branchId}`}
               >
                 <Button style={{ marginTop: 16 }}>
                   Xem học phí & thu tiền
@@ -550,7 +540,7 @@ export default function EnrollmentPage() {
           </>
         )}
       </Drawer>
-      {createOpen && (
+      {createOpen && !selectedStudent.loading && !selectedClass.loading && !selectedStudent.error && !selectedClass.error && (
         <EnrollmentForm
           initialStudent={selectedStudent.data?.student}
           initialClass={selectedClass.data?.schoolClass}
@@ -567,7 +557,8 @@ export default function EnrollmentPage() {
         <EnrollmentActions
           record={action.record}
           mode={action.mode}
-          onClose={() => setAction(null)}
+          intent={action.intent}
+          onClose={() => {setAction(null);refresh();}}
           onSaved={(saved) => {
             setAction(null);
             focus(saved);

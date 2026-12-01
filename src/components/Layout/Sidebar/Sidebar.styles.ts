@@ -69,6 +69,9 @@ export const MenuGroup = styled.div`
     }
 
     li {
+        display:flex;align-items:center;gap:2px;
+        > a:not(.work-badge){flex:1;min-width:0}
+        > a.work-badge{padding:6px 2px;flex-shrink:0;background:transparent}
         margin: 0;
         padding: 0;
     }

@@ -1,50 +1,45 @@
-import {displayDate} from '../../utils/display';
-import {useAuth} from '../../hooks/useAuth';
-import {managementCourses} from '../../services/managementOptions';
-import {Alert,Button,Card,DatePicker,Empty,Progress,Space,Table,Typography} from 'antd';
-import dayjs from 'dayjs';
-import ReconciliationPanel from './ReconciliationPanel';
-import {Metric} from '../../components/Common/Reports';
-import {MetricGrid,TwoColumns} from '../../components/Common/Reports/Reports.styles';
-import {LoadError} from '../../components/Common/Academic';
-import {useRemoteResource} from '../../hooks/useRemoteResource';
-
-import {reportService} from '../../services/reportService';
-import {money} from '../../utils/academic';
-import {exportCsv,orderedMonths} from '../../utils/reports';
-import type {Branch} from '../../types/branch';
-import type {RevenueQuery} from '../../types/reports';
-async function load({query,valid}:{query:RevenueQuery;valid:boolean;revision?:number},signal?:AbortSignal){return valid?reportService.revenue(query,signal):null;}
-export default function RevenuePanel({allAssigned=false,branchId,branches,scope,from,to,onRange,revision}:{allAssigned?:boolean;branchId?:number;branches?:Branch[];scope:string;from?:string;to?:string;onRange:(from?:string,to?:string)=>void;revision:number}){
- const valid=!from||!to||from<=to;
- const report=useRemoteResource(load,{query:{branchId,from,to,allAssigned},valid,revision});
- const {user}=useAuth();const courses=useRemoteResource(managementCourses,{branchId,allAssigned,branchIds:user?.branchIds});
- const months=orderedMonths(report.data?.byMonth??[]);
- const max=Math.max(0,...months.map(r=>Math.abs(r.amount)));
- const courseName=(key:string)=>key==='null'?'Chưa gắn khóa':courses.data?.find(c=>String(c.id)===key)?.name||'Khóa #'+key;
- const branchName=(key:string)=>branches?.find(b=>String(b.id)===key)?.name||'Chi nhánh #'+key;
- function download(){const r=report.data;if(!r)return;exportCsv('bao-cao-tai-chinh.csv',[
-  ['Phạm vi',scope],['Thu từ ngày',from||'Không giới hạn'],['Thu đến hết ngày',to||'Không giới hạn'],
-  ['Thu gốc (VND)',r.grossCollected],['Đảo phiếu (VND)',r.voided],['Hoàn tiền (VND)',r.refunded],['Tiền dư hiện tại (VND)',r.credit],['Thu ròng trong khoảng (VND)',r.collected],['Công nợ hiện tại (VND)',r.outstanding],[],['Tháng','Thu ròng (VND)'],
-  ...months.map(g=>[g.key,g.amount]),[],['Khóa gốc','Thu ròng (VND)'],...r.byCourse.map(g=>[courseName(g.key),g.amount]),
-  [],['Chi nhánh','Thu ròng (VND)'],...r.byBranch.map(g=>[branchName(g.key),g.amount]),
- ]);}
+import FullReportExportButton from '../../components/Common/Reports/FullReportExportButton';
+import {useState} from 'react';import {useSearchParams} from 'react-router-dom';import {Alert,Button,Card,Descriptions,Select,Space,Table,Tag,Typography} from 'antd';
+import type {Branch} from '../../types/branch';import type {CashQuery,CashEntry,Breakdown} from '../../services/cashReportService';import {cashReportService} from '../../services/cashReportService';
+import {useRemoteResource} from '../../hooks/useRemoteResource';import {useAuth} from '../../hooks/useAuth';import {managementCourses} from '../../services/managementOptions';
+import {LoadError} from '../../components/Common/Academic';import {Metric} from '../../components/Common/Reports';import {MetricGrid} from '../../components/Common/Reports/Reports.styles';import ReportPeriodControls from '../../components/Common/Reports/ReportPeriodControls';import CashTrend from '../../components/Common/Reports/CashTrend';import {ContextLink} from '../../components/Common/ContextLink';
+import {businessDate,money} from '../../utils/academic';import {displayDate} from '../../utils/display';import {exportCsv} from '../../utils/reports';import {reportPeriodQuery,changeText} from '../../utils/reportPeriodQuery';import {METHOD_LABELS} from '../../utils/finance';import LegacyRevenuePanel from './LegacyRevenuePanel';
+type Props={allAssigned?:boolean;branchId?:number;branches?:Branch[];scope:string;from?:string;to?:string;onRange:(a?:string,b?:string)=>void;revision:number};
+export default function RevenuePanel(props:Props){const [p,set]=useSearchParams();return <>{p.get('cashMode')==='legacy'?<><Button style={{marginBottom:16}} onClick={()=>set(old=>{const n=new URLSearchParams(old);n.delete('cashMode');return n;})}>Về báo cáo thu tiền theo kỳ</Button><LegacyRevenuePanel {...props}/></>:<CashPanel key={JSON.stringify([props.branchId,props.allAssigned])} {...props}/>}</>;}
+function CashPanel({branchId,allAssigned=false,branches,scope,revision}:Props){
+ const [p,set]=useSearchParams(),{user}=useAuth();const period=reportPeriodQuery(p,businessDate());const query:CashQuery={...period,branchId:allAssigned?undefined:branchId,allAssigned};
+ const data=useRemoteResource(loadReport,{query,revision});const courses=useRemoteResource(managementCourses,{branchId,allAssigned,branchIds:user?.branchIds});
+ const patch=(v:Record<string,string|undefined>)=>set(old=>{const n=new URLSearchParams(old);n.set('tab','finance');for(const[k,x]of Object.entries(v)){if(x===undefined)n.delete(k);else n.set(k,x);}return n;});
+ const r=data.data,range=r?.selection.current,previous=r?.selection.previous;const branchName=(id:string)=>branches?.find(b=>String(b.id)===id)?.name??'Chi nhánh #'+id;
+ const courseName=(id:string)=>id==='UNASSIGNED'?'Chưa gắn khóa':courses.data?.find(c=>String(c.id)===id)?.name??'Khóa #'+id;
+ const labels=(key:string)=>(METHOD_LABELS as Record<string,string>)[key]??key;
+ function download(){if(!r)return;exportCsv('bao-cao-thu-tien.csv',[
+ ['Báo cáo','Thu tiền theo kỳ'],['Phạm vi',scope],['Từ ngày',range?.from],['Đến ngày',range?.to],['So sánh từ',previous?.from],['So sánh đến',previous?.to],['Khóa học',query.courseId?courseName(String(query.courseId)):'Tất cả'],['Phương thức',query.method?labels(query.method):'Tất cả'],['Đơn vị','VND'],['Múi giờ',r.timezone],['Tạo lúc',r.generatedAt],[],['Chỉ tiêu','Kỳ báo cáo','Kỳ so sánh'],['Thu gốc',r.current.gross,r.previous?.gross],['Đảo phiếu',r.current.voided,r.previous?.voided],['Hoàn tiền',r.current.refunded,r.previous?.refunded],['Thu ròng',r.current.net,r.previous?.net],['Số phiếu thu',r.current.receipts,r.previous?.receipts],[],['Kỳ','Mốc','Từ','Đến','Thu gốc','Đảo','Hoàn','Thu ròng'],...r.series.map(b=>['Báo cáo',b.key,b.from,b.to,b.gross,b.voided,b.refunded,b.net]),...r.previousSeries.map(b=>['So sánh',b.key,b.from,b.to,b.gross,b.voided,b.refunded,b.net])]);}
+ const groups=(title:string,rows:Breakdown[],name:(key:string)=>string)=><Card title={title}><Table<Breakdown> size="small" rowKey="key" dataSource={rows} pagination={{pageSize:10}} scroll={{x:600}} columns={[{title:'Nhóm',dataIndex:'key',render:name},{title:'Thu gốc',dataIndex:'gross',align:'right',render:money},{title:'Đảo / hoàn',render:(_,x)=>money(x.voided+x.refunded),align:'right'},{title:'Thu ròng',dataIndex:'net',align:'right',render:money}]}/></Card>;
  return <Space orientation="vertical" size={20} style={{width:'100%'}}>
-  <Space wrap><DatePicker aria-label="Thu từ ngày" placeholder="Từ ngày thu" format="DD/MM/YYYY" needConfirm={false} value={from?dayjs(from):null} onChange={d=>onRange(d?.format('YYYY-MM-DD'),to)}/>
-   <DatePicker aria-label="Thu đến ngày" placeholder="Đến hết ngày" format="DD/MM/YYYY" needConfirm={false} value={to?dayjs(to):null} onChange={d=>onRange(from,d?.format('YYYY-MM-DD'))}/>
-   <Button disabled={!report.data||report.loading||!!report.error||!valid} onClick={download}>Tải CSV tài chính</Button></Space>
-  {!valid&&<Alert showIcon type="warning" title="Từ ngày không được sau đến ngày"/>}
-  <LoadError error={report.error} reload={report.reload}/>{report.data&&report.loadedAt&&<Typography.Text type="secondary">Tải dữ liệu tài chính lúc {displayDate(report.loadedAt)}</Typography.Text>}
-  <Alert showIcon type="info" title="Tiền thu theo kỳ, công nợ tại hiện tại" description="Thu ròng = thu gốc − đảo phiếu − hoàn tiền; mỗi giao dịch tính theo ngày phát sinh riêng (tính cả hai ngày đầu/cuối). Công nợ là tổng số còn phải thu hiện tại của học phí chưa hủy, không phải công nợ tại ngày kết thúc kỳ."/>
-  <MetricGrid><Metric title="Thu gốc (VND)" value={report.data?.grossCollected} loading={report.loading}/><Metric title="Đảo phiếu (VND)" value={report.data?.voided} loading={report.loading}/><Metric title="Hoàn tiền (VND)" value={report.data?.refunded} loading={report.loading}/><Metric title="Tiền dư hiện tại (VND)" value={report.data?.credit} loading={report.loading}/><Metric title="Thu ròng trong khoảng (VND)" value={report.data?.collected} loading={report.loading}/><Metric title="Công nợ hiện tại (VND)" value={report.data?.outstanding} loading={report.loading}/></MetricGrid>
-  <TwoColumns>
-   <Card title="Tiền thu theo tháng" loading={report.loading}>
-    {!months.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={report.error?'Chưa tải được báo cáo':'Không có khoản thu trong khoảng này'}/>:<Space orientation="vertical" style={{width:'100%'}} size={16}>{months.map(m=><div key={m.key}><Space style={{width:'100%',justifyContent:'space-between'}}><strong>{m.key}</strong><span>{money(m.amount)}</span></Space><Progress percent={max?Math.abs(m.amount)/max*100:0} showInfo={false} aria-label={'Tiền thu tháng '+m.key}/></div>)}</Space>}
-   </Card>
-   <Card title="Tiền thu theo khóa ghi danh gốc"><LoadError error={courses.error} reload={courses.reload}/><Table rowKey="key" dataSource={report.data?.byCourse??[]} loading={report.loading} columns={[{title:'Khóa',dataIndex:'key',render:courseName},{title:'Thu ròng',dataIndex:'amount',render:money}]}/></Card>
-  </TwoColumns>
-  <Card title="Tiền thu theo chi nhánh"><Table rowKey="key" dataSource={report.data?.byBranch??[]} loading={report.loading} columns={[{title:'Chi nhánh',dataIndex:'key',render:branchName},{title:'Thu ròng',dataIndex:'amount',render:money}]}/></Card>
-  <ReconciliationPanel key={String(branchId)+String(allAssigned)} branchId={branchId} allAssigned={allAssigned} revision={revision}/>
-  <Typography.Paragraph type="secondary">Nguồn là phiếu thu đã lưu, không phải giá trị ghi danh. Chuyển lớp cùng khóa giữ khoản thu ở khóa/lớp ghi danh gốc. Các nhóm có dữ liệu mới xuất hiện trên báo cáo.</Typography.Paragraph>
+  <Typography.Title level={4} style={{margin:0}}>Báo cáo thu tiền theo kỳ</Typography.Title><Typography.Text type="secondary">Tiền thu theo chứng từ, không phải lợi nhuận hoặc doanh thu phân bổ theo giờ học.</Typography.Text>
+  <div><ReportPeriodControls query={query} onChange={patch} currentRange={r?.selection.current} comparisonRange={r?.selection.previous??undefined}/><Space wrap><Select aria-label="Khóa học báo cáo thu" allowClear showSearch optionFilterProp="label" placeholder="Tất cả khóa học" style={{minWidth:240,maxWidth:'100%'}} value={query.courseId} loading={courses.loading} options={courses.data?.map(c=>({value:c.id,label:c.code+' · '+c.name}))} onChange={v=>patch({cashCourse:v?String(v):undefined})}/><Select aria-label="Phương thức báo cáo thu" allowClear placeholder="Tất cả phương thức" style={{width:210}} value={query.method} options={Object.entries(METHOD_LABELS).map(([value,label])=>({value,label}))} onChange={v=>patch({cashMethod:v})}/><Button onClick={data.reload}>Chạy lại báo cáo</Button><Button disabled={!r||data.loading||!!data.error} onClick={download}>Xuất tổng hợp CSV</Button></Space></div>
+  <LoadError error={courses.error} reload={courses.reload}/><LoadError error={data.error} reload={data.reload}/>
+  {data.loading?<Card loading/>:r&&range?<>
+   <Descriptions size="small" column={{xs:1,sm:2}} items={[{key:'scope',label:'Phạm vi',children:scope},{key:'range',label:'Kỳ báo cáo',children:displayDate(range.from,false)+' – '+displayDate(range.to,false)},{key:'compare',label:'Kỳ so sánh',children:previous?displayDate(previous.from,false)+' – '+displayDate(previous.to,false):'Không so sánh'},{key:'generated',label:'Tạo lúc',children:displayDate(r.generatedAt)}]}/>
+   {range.partial&&<Alert type="info" showIcon title="Kỳ đang diễn ra, chỉ lấy đến hôm nay" description="So với kỳ trước: dùng phần thời gian tương đương và giới hạn trong kỳ trước. Hai kỳ có thể khác số ngày do lịch tháng/năm."/>}
+   <MetricGrid><Metric title="Thu gốc (VND)" value={r.current.gross}/><Metric title="Đảo phiếu (VND)" value={r.current.voided}/><Metric title="Hoàn tiền (VND)" value={r.current.refunded}/><Metric title="Thu ròng (VND)" value={r.current.net} description={r.netChange?changeText(r.netChange.absolute,r.netChange.percent,r.netChange.basis):'Không chọn kỳ so sánh.'}/><Metric title="Số phiếu thu trong kỳ" value={r.current.receipts}/></MetricGrid>
+   {r.previous&&<Typography.Paragraph>Kỳ so sánh: thu gốc {money(r.previous.gross)} · đảo {money(r.previous.voided)} · hoàn {money(r.previous.refunded)} · thu ròng <strong>{money(r.previous.net)}</strong>. Không tính % khi gốc bằng 0 hoặc âm.</Typography.Paragraph>}
+   {!r.current.events&&<Alert type="info" showIcon title="Không có giao dịch phù hợp trong kỳ" description="Kỳ báo cáo đã tải thành công; các chỉ tiêu bằng 0. Có thể đổi khoảng ngày, khóa học hoặc phương thức."/>}
+   <Card title="Xu hướng thu ròng"><CashTrend current={r.series} previous={r.previousSeries}/><Table size="small" rowKey="key" dataSource={r.series} pagination={{pageSize:10}} scroll={{x:600}} columns={[{title:'Mốc',dataIndex:'key'},{title:'Thu gốc',dataIndex:'gross',render:money},{title:'Đảo phiếu',dataIndex:'voided',render:money},{title:'Hoàn tiền',dataIndex:'refunded',render:money},{title:'Thu ròng',dataIndex:'net',render:money}]}/></Card>
+   {groups('Thu theo phương thức',r.byMethod,labels)}{groups('Thu theo khóa ghi danh gốc',r.byCourse,courseName)}{groups('Thu theo chi nhánh',r.byBranch,branchName)}
+   <CashLedger key={JSON.stringify([query,r.generatedAt])} query={query} scope={scope} generatedAt={r.generatedAt}/>
+  </>:null}
+  <Alert type="info" showIcon title="Đọc đúng số liệu thu tiền" description="Thu ròng = thu gốc − đảo phiếu − hoàn tiền; mỗi dòng tính theo ngày phát sinh riêng. Hoàn khoản thu cũ vẫn có thể làm thu ròng trong kỳ âm. Chuyển lớp không tự tạo thêm khoản thu. Công nợ hiện tại không được dùng thay công nợ cuối kỳ."/>
+  <Button onClick={()=>patch({cashMode:'legacy'})}>Xem tổng quan công nợ hiện tại và đối soát nội bộ</Button>
  </Space>;
+}
+async function loadReport({query}:{query:CashQuery;revision:number},signal?:AbortSignal){return cashReportService.report(query,signal);}
+function CashLedger({query,scope,generatedAt}:{query:CashQuery;scope:string;generatedAt:string}){
+ const [page,setPage]=useState(0);const list=useRemoteResource(cashReportService.ledger,{...query,page,size:20});const type=(v:string)=>({RECEIPT:'Thu tiền',VOID:'Đảo phiếu',REFUND:'Hoàn tiền'}[v]??v);
+ const exportPage=()=>{if(!list.data)return;exportCsv('so-thu-trang-'+(page+1)+'.csv',[['Phạm vi',scope],['Kỳ báo cáo',query.period],['Ngày trong kỳ',query.anchor],['Từ',query.from],['Đến',query.to],['Khóa',query.courseId],['Phương thức',query.method],['Tạo lúc báo cáo',generatedAt],['Dữ liệu','Chỉ trang '+(page+1)+' · '+list.data.content.length+' / '+list.data.totalElements+' dòng'],[],['Thời điểm','Loại','Phiếu','Điều chỉnh','Học viên','Lớp','Khóa','Chi nhánh','Phương thức','Số tiền','Thu ròng','Người ghi','Tham chiếu','Ghi chú'],...list.data.content.map(e=>[e.occurredAt,type(e.type),e.receiptNo,e.correctionId,e.studentName,e.className,e.courseName,e.branchId,e.method,e.amount,e.signedAmount,e.actor,e.reference,e.description])]);};
+ return <Card title="Sổ thu chi tiết trong kỳ" extra={<Space wrap><Button onClick={list.reload}>Tải lại sổ thu</Button><FullReportExportButton endpoint="/finance/reports/cash/export" params={query} filename="so-thu-toan-bo.csv" label="Xuất toàn bộ sổ thu CSV" disabled={list.loading||!!list.error}/><Button disabled={!list.data||list.loading||!!list.error} onClick={exportPage}>Xuất trang sổ thu CSV</Button></Space>}><Typography.Paragraph type="secondary">Bao gồm thu, đảo và hoàn trong kỳ đã chọn. Các giao dịch phát sinh sau lúc chạy báo cáo có thể làm số liệu thay đổi; chạy lại báo cáo để đối chiếu.</Typography.Paragraph><LoadError error={list.error} reload={list.reload}/>{!list.error&&<Table<CashEntry> rowKey="id" size="small" dataSource={list.data?.content??[]} loading={list.loading} scroll={{x:1300}} pagination={{current:page+1,pageSize:20,total:list.data?.totalElements,showSizeChanger:false,onChange:n=>setPage(n-1)}} columns={[
+ {title:'Thời điểm',dataIndex:'occurredAt',render:v=>displayDate(v)},{title:'Nghiệp vụ',dataIndex:'type',render:v=><Tag color={v==='RECEIPT'?'blue':'orange'}>{type(v)}</Tag>},{title:'Chứng từ',render:(_,e)=><><ContextLink to={'/payments?paymentId='+e.paymentId+'&branchId='+e.branchId}>{e.receiptNo??'#'+e.paymentId}</ContextLink>{e.correctionId&&<div>Điều chỉnh #{e.correctionId}</div>}</>},
+ {title:'Học viên / lớp',render:(_,e)=><><ContextLink to={'/students?studentId='+e.studentId+'&branchId='+e.branchId}>{e.studentName??'#'+e.studentId}</ContextLink><div>{e.className??'#'+e.classId}</div></>},{title:'Phương thức',dataIndex:'method',render:v=>(METHOD_LABELS as Record<string,string>)[v]??v},{title:'Thu ròng',dataIndex:'signedAmount',align:'right',render:money},{title:'Người ghi',dataIndex:'actor',render:v=>v??'Chưa ghi nhận'},{title:'Học phí',render:(_,e)=><ContextLink to={'/tuition?tuitionId='+e.tuitionId+'&branchId='+e.branchId}>#{e.tuitionId}</ContextLink>}
+ ]} expandable={{expandedRowRender:e=><Descriptions column={1} size="small" items={[{key:'amount',label:'Giá trị chứng từ',children:money(e.amount)},{key:'reference',label:'Tham chiếu',children:e.reference??'—'},{key:'description',label:'Ghi chú / lý do',children:e.description??'—'},{key:'course',label:'Khóa gốc',children:e.courseName??'Chưa gắn khóa'},{key:'branch',label:'Chi nhánh',children:e.branchId}]}/>}}/>}</Card>;
 }

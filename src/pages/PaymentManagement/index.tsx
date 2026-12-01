@@ -1,3 +1,4 @@
+import ReceiptFollowUp from '../../components/Common/Finance/ReceiptFollowUp';
 import { useListQuery } from '../../hooks/useListQuery';
 import { ContextLink } from '../../components/Common/ContextLink';
 import { RelatedOnlineOrders } from '../../components/Common/Finance/RelatedOnlineOrders';
@@ -87,7 +88,7 @@ export default function PaymentManagement() {
                     { key: 'student', label: 'Học viên', children: bill.data.studentName || '#' + bill.data.studentId }, { key: 'class', label: 'Lớp gốc', children: bill.data.className || '#' + bill.data.classId },
                     { key: 'branch', label: 'Chi nhánh', children: branchLabel(branches.data, detail.data.branchId) },
                 ]}/>}
-    <ReceiptDetails receipt={detail.data}/><Space wrap style={{ marginTop: 16, marginBottom: 16 }}><ContextLink to={"/tuition?tuitionId=" + detail.data.tuitionId + "&branchId=" + detail.data.branchId}>Mở khoản học phí</ContextLink>{bill.data && <ContextLink to={"/students?studentId=" + bill.data.studentId}>Hồ sơ học viên</ContextLink>}</Space><Typography.Title level={5}>Giao dịch online liên quan</Typography.Title><RelatedOnlineOrders key={detail.data.id} receiptId={detail.data.id} branchId={detail.data.branchId}/><Typography.Paragraph type="secondary">Đảo/hoàn phiếu điều chỉnh sổ thu của trung tâm; không đồng nghĩa VNPAY đã hoàn tiền về ngân hàng.</Typography.Paragraph>
+    <ReceiptDetails receipt={detail.data}/><ReceiptFollowUp receipt={detail.data}/><Space wrap style={{ marginTop: 16, marginBottom: 16 }}><ContextLink to={"/tuition?tuitionId=" + detail.data.tuitionId + "&branchId=" + detail.data.branchId}>Mở khoản học phí</ContextLink>{bill.data && <ContextLink to={"/students?studentId=" + bill.data.studentId}>Hồ sơ học viên</ContextLink>}</Space><Typography.Title level={5}>Giao dịch online liên quan</Typography.Title><RelatedOnlineOrders key={detail.data.id} receiptId={detail.data.id} branchId={detail.data.branchId}/><Typography.Paragraph type="secondary">Đảo/hoàn phiếu điều chỉnh sổ thu của trung tâm; không đồng nghĩa VNPAY đã hoàn tiền về ngân hàng.</Typography.Paragraph>
     {canAdjustTuition(user?.role) && detail.data.status === 'PAID' && detail.data.availableAmount > 0 && <Space style={{ marginTop: 16 }} wrap>
      {detail.data.voidedAmount === 0 && detail.data.refundedAmount === 0 && <Button danger onClick={() => setOperation({ target: { kind: 'VOID', tuitionId: detail.data!.tuitionId, paymentId: detail.data!.id } })}>Đảo phiếu thu nhầm</Button>}
      <Button disabled={!bill.data || bill.data.credit <= 0} onClick={() => setOperation({ target: { kind: 'REFUND', tuitionId: detail.data!.tuitionId, paymentId: detail.data!.id } })}>Hoàn tiền</Button>

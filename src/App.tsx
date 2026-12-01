@@ -1,3 +1,5 @@
+import {ManagementNotificationProvider} from './context/ManagementNotificationProvider';
+import {ManagementWorkProvider} from './context/ManagementWorkProvider';
 import {PreferencesProvider} from './context/PreferencesProvider';
 import {managementTheme} from './components/Common/theme';
 import { lazy, Suspense, type ReactNode } from 'react';
@@ -44,6 +46,7 @@ const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Company = lazy(() => import('./pages/Company'));
 const InternalSupport = lazy(() => import('./pages/InternalSupport'));
+const Notifications=lazy(()=>import('./pages/Notifications'));
 const Profile = lazy(() => import('./pages/Profile'));
 const ProgramManagement = lazy(() => import('./pages/ProgramManagement'));
 const CourseManagement = lazy(() => import('./pages/CourseManagement'));
@@ -80,7 +83,7 @@ function App() {
     <ConfigProvider locale={viVN} theme={managementTheme}>
       <AntdApp message={{ top: 24, duration: 3, maxCount: 3 }}>
         <BrowserRouter>
-          <AuthProvider><PreferencesProvider>
+          <AuthProvider><ManagementWorkProvider><ManagementNotificationProvider><PreferencesProvider>
             <GlobalStyle /><MessageGlobalStyle />
             <Suspense fallback={null}><Assistant /></Suspense>
             <Suspense fallback={<div role="status" style={{ padding: 48, textAlign: 'center' }}><Spin /><p>Đang tải trang…</p></div>}><Routes>
@@ -97,6 +100,7 @@ function App() {
                   <Route path="/stats" element={<Navigate to="/dashboard" replace />} />
                 </Route>
                 <Route path="/change-password" element={<ChangePassword />} />
+                <Route path="/notifications" element={<Notifications/>}/>
                 <Route path="/profile" element={<Profile />} />
                 <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN','ADMIN']} />}><Route path="/website-content" element={<WebsiteContent />} /></Route>
                 <Route path="/settings" element={<Settings />} />
@@ -106,7 +110,7 @@ function App() {
                 <Route path="*" element={<StatusPage status="404" />} />
               </Route>
             </Routes></Suspense>
-          </PreferencesProvider></AuthProvider>
+          </PreferencesProvider></ManagementNotificationProvider></ManagementWorkProvider></AuthProvider>
         </BrowserRouter>
       </AntdApp>
     </ConfigProvider>

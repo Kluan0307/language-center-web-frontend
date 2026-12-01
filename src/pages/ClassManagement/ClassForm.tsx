@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Alert, Button, Col, DatePicker, Divider, Form, Input, InputNumber, Modal, Row, Select, Space, TimePicker, Typography } from 'antd';
+import {useFormLeaveGuard} from '../../hooks/useFormLeaveGuard';
+import { useRef, useState } from 'react';
+import { Alert, Descriptions, Steps, Button, Col, DatePicker, Divider, Form, Input, InputNumber, Modal, Row, Select, Space, TimePicker, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { MinusCircle, Plus } from 'lucide-react';
@@ -26,7 +27,7 @@ async function loadOptions({ branchId, enabled }: { branchId: number | null; ena
   return { courses, rooms, teachers };
 }
 export default function ClassForm({ editing, defaultBranchId, onClose, onSaved }: {
-  editing: ClassDto | null; defaultBranchId?: number; onClose: () => void; onSaved: () => void;
+  editing: ClassDto | null; defaultBranchId?: number; onClose: () => void; onSaved: (saved:ClassDto) => void;
 }) {
   const { user } = useAuth();
   const branches = useBranches();
@@ -43,7 +44,9 @@ export default function ClassForm({ editing, defaultBranchId, onClose, onSaved }
   const locked = !!editing && !manager;
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string>();const flight=useRef(false);
+  const [step,setStep]=useState(0),[review,setReview]=useState<ClassRequest>();
+  const leave=useFormLeaveGuard(busy||checking,onClose);
   const [conflicts, setConflicts] = useState<ScheduleConflict[]>();
   const missingTeacher = !!editing && !!options.data && !options.data.teachers.some((t) => t.profileId === editing.teacherId);
   const initial = editing ? { ...editing, startDate: dayjs(editing.startDate), endDate: dayjs(editing.endDate), slots: [] }
@@ -80,28 +83,37 @@ export default function ClassForm({ editing, defaultBranchId, onClose, onSaved }
     finally { setChecking(false); }
   }
   async function save(values: Values) {
-    if (busy || checking || options.loading) return;
+    if (flight.current || busy || checking || options.loading) return;
+    if(!editing&&step!==2){await advance();return;}
+    flight.current=true;
     setBusy(true); setError(undefined);
     try {
       const data = payload(values);
-      if (!editing && manager && data.schedules?.length && !await preview(data)) return;
-      await classService.save(editing?.id ?? null, data);
-      onSaved();
+      if (!editing && manager && data.schedules?.length && !await preview(data)){setStep(1);setReview(undefined);setError('Lịch vừa thay đổi hoặc có xung đột. Kiểm tra và điều chỉnh lịch trước khi tạo lớp.');return;}
+      const saved=await classService.save(editing?.id ?? null, data);
+      onSaved(saved);
     } catch (e) { setConflicts(undefined); applyFormErrors(form, e); setError(getErrorMessage(e)); }
-    finally { setBusy(false); }
+    finally { flight.current=false;setBusy(false); }
   }
+  async function advance(){if(flight.current||busy||checking)return;flight.current=true;setChecking(true);setError(undefined);try{
+   if(step===0){await form.validateFields(['branchId','code','name','courseId','teacherId','roomId','maxSize','startDate','endDate']);setStep(1);return;}
+   const values=await form.validateFields();const data=payload(values);if(manager&&data.schedules?.length&&!await preview(data))return;setReview(data);setStep(2);
+  }catch(e){if(!(e&&typeof e==='object'&&'errorFields' in e))setError(getErrorMessage(e));}finally{flight.current=false;setChecking(false);}}
   const teacherOptions = options.data?.teachers.map((t) => ({ value: t.profileId, label: t.fullName })) ?? [];
   if (missingTeacher && editing) teacherOptions.push({ value: editing.teacherId, label: editing.teacherName + ' (không còn khả dụng)' });
-  return <Modal open title={editing ? 'Chỉnh sửa lớp học' : 'Thêm lớp học'} width={860} onCancel={() => { if (!busy && !checking) onClose(); }}
-    okText="Lưu lớp học" cancelText="Hủy" onOk={() => form.submit()} confirmLoading={busy}
+  return <Modal open title={editing ? 'Chỉnh sửa lớp học' : 'Thêm lớp học'} width={860} onCancel={leave.cancel}
+    okText={editing?'Lưu lớp học':step===2?'Xác nhận tạo lớp':'Tiếp tục'} cancelText="Hủy" onOk={()=>editing||step===2?form.submit():void advance()} confirmLoading={busy||checking}
     okButtonProps={{ disabled: checking || options.loading || !!options.error || !branchId }} cancelButtonProps={{ disabled: busy || checking }}
     closable={!busy && !checking} maskClosable={!busy && !checking}>
+    {!editing&&<><Steps size="small" current={step} style={{marginBottom:20}} items={[{title:'Thông tin và phân công'},{title:'Lịch định kỳ'},{title:'Kiểm tra và tạo lớp'}]}/>{step>0&&<Button style={{marginBottom:12}} disabled={busy||checking} onClick={()=>{setStep(step-1);setReview(undefined);setConflicts(undefined);}}>Quay lại</Button>}</>}
+    {!editing&&step===2&&error&&<Alert style={{marginBottom:12}} type="error" showIcon title={error}/>}
+    {!editing&&step===2&&review&&<><Descriptions bordered column={{xs:1,sm:2}} items={[{key:'class',label:'Lớp học',children:review.code+' · '+review.name},{key:'course',label:'Khóa học',children:options.data?.courses.find(c=>c.id===review.courseId)?.name},{key:'teacher',label:'Giáo viên',children:review.teacherName},{key:'room',label:'Phòng học',children:options.data?.rooms.find(r=>r.id===review.roomId)?.name},{key:'capacity',label:'Sĩ số tối đa',children:review.maxSize},{key:'dates',label:'Thời gian',children:dayjs(review.startDate).format('DD/MM/YYYY')+' – '+dayjs(review.endDate).format('DD/MM/YYYY')},{key:'slots',label:'Lịch tuần',children:review.schedules?.length?review.schedules.map(slot=><div key={slot.dayOfWeek}>{DAYS.find(d=>d.value===slot.dayOfWeek)?.label} {slot.startTime}–{slot.endTime}</div>):'Chưa thiết lập'}]}/><Alert style={{marginTop:16}} type="info" showIcon title="Kiểm tra lịch buổi sau khi tạo lớp" description="Lịch định kỳ và buổi học thực tế là hai phần riêng. Sau khi lưu, mở hồ sơ lớp để kiểm tra các buổi học trước khi điểm danh."/></>}
     <Form<Values> form={form} layout="vertical" initialValues={initial} onFinish={save} disabled={busy || checking}
       onValuesChange={(changed) => {
-        setConflicts(undefined);
+        leave.changed();setReview(undefined);setConflicts(undefined);
         if ('branchId' in changed && !editing) form.setFieldsValue({ courseId: undefined, roomId: undefined, teacherId: undefined });
       }}>
-      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
+      {step!==2&&error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
       {locked && <Alert type="info" showIcon title="Bạn chỉ được sửa mã, tên và sĩ số tối đa của lớp đã có." style={{ marginBottom: 16 }} />}
       {missingTeacher && <Alert type="warning" showIcon title="Giáo viên hiện tại không còn khả dụng. Cần phân công giáo viên đang hoạt động trước khi lưu." style={{ marginBottom: 16 }} />}
       <LoadError error={branches.error} reload={branches.reload} /><LoadError error={options.error} reload={options.reload} />
@@ -110,7 +122,7 @@ export default function ClassForm({ editing, defaultBranchId, onClose, onSaved }
         <Alert type="warning" showIcon title="Chưa đủ dữ liệu để mở lớp"
           description="Cần khóa học đang mở, phòng sẵn sàng và giáo viên khả dụng trong chi nhánh. Hãy bổ sung các thông tin này trước."
           style={{ marginBottom: 16 }} />}
-      <BranchField branches={branches.data} loading={branches.loading} editing={!!editing} />
+      <div style={{display:editing||step===0?undefined:'none'}}><BranchField branches={branches.data} loading={branches.loading} editing={!!editing} />
       <Row gutter={16}>
         <Col xs={24} sm={12}><Form.Item name="code" label="Mã lớp" rules={[{ required: true, whitespace: true, message: 'Nhập mã lớp.' }, { max: 255 }]}><Input maxLength={255} /></Form.Item></Col>
         <Col xs={24} sm={12}><Form.Item name="name" label="Tên lớp" rules={[{ required: true, whitespace: true, message: 'Nhập tên lớp.' }, { max: 255 }]}><Input maxLength={255} /></Form.Item></Col>
@@ -135,6 +147,8 @@ export default function ClassForm({ editing, defaultBranchId, onClose, onSaved }
             ? Promise.resolve() : Promise.reject(new Error('Ngày kết thúc không được trước ngày bắt đầu.')) }),
         ]}><DatePicker disabled={locked} needConfirm={false} format="DD/MM/YYYY" style={{ width: '100%' }} /></Form.Item></Col>
       </Row>
+      </div>
+      <div style={{display:!editing&&step===1?undefined:'none'}}>
       {!editing && manager && <>
         <Divider>Lịch tuần ban đầu (tùy chọn)</Divider>
         <Typography.Paragraph type="secondary">Mỗi lớp tối đa một buổi cho mỗi ngày trong tuần. Có thể thêm lịch sau ở mục Lịch học.</Typography.Paragraph>
@@ -152,6 +166,7 @@ export default function ClassForm({ editing, defaultBranchId, onClose, onSaved }
         </>}</Form.List>
         <ConflictResult conflicts={conflicts} />
       </>}
+      {!editing&&!manager&&<Alert type="info" showIcon title="Nhân viên chỉ tạo thông tin lớp" description="Quản lý sẽ thiết lập lịch định kỳ và tạo các buổi học sau khi lớp được lưu."/>}</div>
       {editing && <Typography.Paragraph type="secondary">Lịch được giữ nguyên khi sửa lớp. Quản trị viên điều chỉnh từng buổi ở mục Lịch học.</Typography.Paragraph>}
     </Form>
   </Modal>;

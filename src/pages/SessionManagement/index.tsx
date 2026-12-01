@@ -138,14 +138,14 @@ export default function SessionManagement() {
                   (classId ? "&classId=" + classId : "")
                 }
               >
-                <Button>Lịch mẫu tuần</Button>
+                <Button>Thiết lập lịch tuần</Button>
               </ContextLink>
               <Button
                 type="primary"
                 onClick={() => setGenerate(true)}
                 disabled={classes.loading || !!classes.error}
               >
-                Sinh buổi từ lịch tuần
+                Tạo buổi học từ lịch tuần
               </Button>
             </>
           )}

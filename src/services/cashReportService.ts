@@ -1,0 +1,10 @@
+import {api} from '../api/axiosInstance';import type {PageResponse} from '../types/api';
+export type CashPeriod='DAY'|'WEEK'|'MONTH'|'QUARTER'|'YEAR'|'CUSTOM';export type Compare='NONE'|'PREVIOUS'|'YEAR'|'CUSTOM';export type Grouping='DAY'|'MONTH'|'QUARTER'|'YEAR';
+export interface CashQuery{period:CashPeriod;anchor?:string;from?:string;to?:string;comparison:Compare;compareFrom?:string;compareTo?:string;grouping:Grouping;branchId?:number;allAssigned?:boolean;courseId?:number;method?:string}
+export interface Window{from:string;to:string;calendarEnd:string;partial:boolean}
+export interface Totals{gross:number;voided:number;refunded:number;net:number;receipts:number;events:number}
+export interface Bucket{key:string;from:string;to:string;gross:number;voided:number;refunded:number;net:number}
+export interface Breakdown{key:string;gross:number;voided:number;refunded:number;net:number;events:number}
+export interface CashReport{selection:{period:CashPeriod;current:Window;comparison:Compare;previous:Window|null};currency:string;timezone:string;generatedAt:string;grouping:Grouping;current:Totals;previous:Totals|null;netChange:{absolute:number;percent:number|null;basis:string}|null;series:Bucket[];previousSeries:Bucket[];byBranch:Breakdown[];previousByBranch:Breakdown[];byCourse:Breakdown[];byMethod:Breakdown[]}
+export interface CashEntry{id:string;type:string;paymentId:number;correctionId:number|null;receiptNo:string|null;tuitionId:number;studentId:number;studentName:string|null;classId:number;className:string|null;courseId:number|null;courseName:string|null;branchId:number;occurredAt:string;method:string;amount:number;signedAmount:number;actor:string|null;reference:string|null;description:string|null}
+export const cashReportService={async report(p:CashQuery,signal?:AbortSignal){return(await api.get<CashReport>('/finance/reports/cash',{params:p,signal})).data;},async ledger(p:CashQuery&{page:number;size:number},signal?:AbortSignal){return(await api.get<PageResponse<CashEntry>>('/finance/reports/cash/ledger',{params:p,signal})).data;}};

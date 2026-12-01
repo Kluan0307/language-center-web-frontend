@@ -1,3 +1,6 @@
+import GradeWorkspaceTabs from '../../components/Common/Evaluation/GradeWorkspaceTabs';
+import {gradingService} from '../../services/gradingService';
+import {gradeView} from '../../utils/teachingJourney';
 import GradingWorkspace from "../../components/Common/Evaluation/GradingWorkspace";
 import {ContextLink} from '../../components/Common/ContextLink';
 import StudentPublicationPanel from "./StudentPublicationPanel";
@@ -16,7 +19,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
 } from "antd";
 import {
@@ -59,9 +61,12 @@ export default function GradeManagement() {
       return n;
     });
   const classes = useRemoteResource(classService.all, { branchId });
-  const exams = useRemoteResource(examService.forClass, { classId });
-  const selected = useRemoteResource(examService.detail, { id: examId });
-  const valid = selected.data?.classId === classId;
+  const binding = useRemoteResource(gradingService.binding, {classId});
+  const view=gradeView(params.get("view"),examId,!!binding.data);
+  const legacy=view==="grades" && (!!examId || params.get("view")==="grades" || !binding.loading&&!binding.error);
+  const exams = useRemoteResource(examService.forClass, { classId:legacy?classId:null });
+  const selected = useRemoteResource(examService.detail, { id: legacy?examId:null });
+  const valid = legacy && selected.data?.classId === classId;
   const grades = useRemoteResource(gradeService.list, {
     examId: valid ? examId : null,
   });
@@ -89,6 +94,7 @@ export default function GradeManagement() {
       actions={
         <Button
           onClick={() => {
+            binding.reload();
             exams.reload();
             selected.reload();
             grades.reload();
@@ -112,6 +118,7 @@ export default function GradeManagement() {
                 "classId",
                 "examId",
                 "enrollmentId",
+                "view",
               ]);
             }}
           />
@@ -132,10 +139,11 @@ export default function GradeManagement() {
               updateScope({ classId: id ? String(id) : undefined }, [
                 "examId",
                 "enrollmentId",
+                "view",
               ])
             }
           />
-          <Select
+          {legacy && <Select
             className="filter"
             style={{ minWidth: 280 }}
             placeholder="Chọn bài kiểm tra"
@@ -150,25 +158,20 @@ export default function GradeManagement() {
               label: e.name + " · " + e.examDate,
             }))}
             onChange={(id: number | undefined) =>
-              setParams(
-                classId
-                  ? {
-                      classId: String(classId),
-                      ...(branchId ? { branchId: String(branchId) } : {}),
-                      ...(id ? { examId: String(id) } : {}),
-                    }
-                  : {},
-              )
+              updateScope({examId:id?String(id):undefined,view:'grades'})
             }
-          />
+          />}
         </Filters>
         <LoadError error={classes.error} reload={classes.reload} />
+        <LoadError error={binding.error} reload={binding.reload} />
         <LoadError error={exams.error} reload={exams.reload} />
         {!classId ? (
           <Alert type="info" showIcon title="Chọn lớp để xem bảng điểm" />
+        ) : !params.get("view") && !examId && (binding.loading || binding.error) ? (
+          <Alert type="info" showIcon title={binding.loading?"Đang kiểm tra quy chế của lớp…":"Chưa xác minh được quy chế; hãy tải lại trước khi chọn bảng điểm."}/>
         ) : (
-          <Tabs
-            activeKey={params.get("view") ?? "grades"}
+          <GradeWorkspaceTabs key={classId} bound={!!binding.data}
+            activeKey={view}
             onChange={(view) =>
               setParams((p) => {
                 const n = new URLSearchParams(p);
@@ -177,7 +180,7 @@ export default function GradeManagement() {
               })
             }
             items={[
-              {key:"schemes",label:"Đánh giá theo quy chế",children:<GradingWorkspace key={classId} classId={classId} schoolClass={classes.data?.find(c=>c.id===classId)}/>},
+              {key:"schemes",label:"Đánh giá theo quy chế",children:<GradingWorkspace key={classId} revision={evaluationRevision} classId={classId} schoolClass={classes.data?.find(c=>c.id===classId)}/>},
               {
                 key: "final",
                 label: "Kết quả chính thức",
@@ -191,7 +194,7 @@ export default function GradeManagement() {
               },
               {
                 key: "grades",
-                label: "Bảng điểm",
+                label: "Điểm theo bài kiểm tra",
                 children: (
                   <>
                     {valid && examId && <StudentPublicationPanel key={examId+"-"+evaluationRevision} examId={examId}/>}
@@ -341,7 +344,7 @@ export default function GradeManagement() {
               },
               {
                 key: "evaluation",
-                label: "Đánh giá tạm / quy tắc",
+                label: "Đánh giá theo cách cũ",
                 children: (
                   <EvaluationWorkspace
                     key={classId}

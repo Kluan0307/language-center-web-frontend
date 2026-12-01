@@ -1,5 +1,8 @@
+import {useManagementWork} from '../../../context/ManagementWorkProvider';
+import {workHref} from '../../../utils/managementWork';
+import WorkBadge from '../../Common/WorkBadge';
 import { useState } from 'react';
-import { Drawer,Dropdown } from 'antd';
+import { Badge,Drawer,Dropdown } from 'antd';
 import { NavLink,useLocation,useNavigate } from 'react-router-dom';
 import {
   Menu as MenuIcon, LayoutDashboard, LogOut, Building2, UserPlus, Users, GraduationCap, UserCheck,
@@ -25,15 +28,16 @@ const ICONS: Record<NavigationIcon, LucideIcon> = {
 
 function FooterUtilities({onNavigate}:{onNavigate:()=>void}){
  const {user,logout}=useAuth();const location=useLocation();const navigate=useNavigate();const [expanded,setExpanded]=useState(false);
+ const work=useManagementWork();const internal=work.data?.queues.find(q=>q.key==='internal-support')?.count??0;
  const manager=user?.role==='SUPER_ADMIN'||user?.role==='ADMIN';
  const items=[...(manager?[{key:'/website-content',label:"Nội dung website",icon:<BookOpen size={17} aria-hidden="true"/>}]:[]),
  {key:'/company',label:"Công ty",icon:<BuildingComplex size={17} aria-hidden="true"/>},
- {key:'/help',label:"Hỗ trợ",icon:<CircleQuestionMark size={17} aria-hidden="true"/>},
+ {key:'/help',label:<span>Hỗ trợ <Badge count={internal} overflowCount={99}/></span>,icon:<CircleQuestionMark size={17} aria-hidden="true"/>},
  {key:'/settings',label:"Cài đặt",icon:<Settings size={17} aria-hidden="true"/>},
  {key:'divider',type:'divider' as const},
  {key:'logout',label:'Đăng xuất',icon:<LogOut size={17} aria-hidden="true"/>,danger:true}];
- return <Dropdown trigger={['click']} placement="topLeft" open={expanded} onOpenChange={setExpanded} menu={{items,selectedKeys:[location.pathname],onClick:({key})=>{setExpanded(false);onNavigate();if(key==='logout')logout();else navigate(key);}}}>
-  <S.FooterItem type="button" aria-label="Mở menu tiện ích" aria-haspopup="menu" aria-expanded={expanded} className={items.some(item=>item.key===location.pathname)?'active':undefined}><MenuIcon size={20} aria-hidden="true"/><span>Thêm</span></S.FooterItem>
+ return <Dropdown trigger={['click']} placement="topLeft" open={expanded} onOpenChange={setExpanded} menu={{items,selectedKeys:[location.pathname],onClick:({key})=>{setExpanded(false);onNavigate();if(key==='logout')logout();else navigate(key==='/help'&&internal>0?workHref('internal-support',work.scope)??key:key);}}}>
+  <S.FooterItem type="button" aria-label="Mở menu tiện ích" aria-haspopup="menu" aria-expanded={expanded} className={items.some(item=>item.key===location.pathname)?'active':undefined}><MenuIcon size={20} aria-hidden="true"/><span>Thêm</span><Badge count={internal} overflowCount={99}/></S.FooterItem>
  </Dropdown>;
 }
 
@@ -58,6 +62,7 @@ function Sidebar() {
                         <span className="icon"><Icon size={18} aria-hidden="true" /></span>
                         <span>{getItemLabel(item, role!)}</span>
                       </NavLink>
+                      <WorkBadge queue={item.id} label={getItemLabel(item,role!)}/>
                     </li>
                   );
                 })}

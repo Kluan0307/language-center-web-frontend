@@ -1,3 +1,4 @@
+import {WebsiteChoices} from '../../components/Common/WebsiteChoices';
 import {useState} from 'react';
 import {Alert,Button,Form,Input,Modal,Select,Space,Typography} from 'antd';
 import {useRemoteResource} from '../../hooks/useRemoteResource';
@@ -7,7 +8,6 @@ import {leadIntakeService} from '../../services/leadIntakeService';
 import type {LeadDto} from '../../types/admissions';
 import {LoadError} from '../../components/Common/Academic';
 import {getErrorMessage} from '../../utils/apiErrors';
-import {displayDate} from '../../utils/display';
 async function load({branchId}:{branchId:number},signal?:AbortSignal){const [classes,courses]=await Promise.all([classService.all({branchId},signal),courseService.all({branchId},signal)]);return {classes,courses};}
 export default function LeadPreferencesModal({lead,onClose,onSaved}:{lead:LeadDto;onClose:()=>void;onSaved:(lead:LeadDto)=>void}){
  const [form]=Form.useForm();const [busy,setBusy]=useState(false);const [error,setError]=useState<string>();const guard=useFormLeaveGuard(busy,onClose);const options=useRemoteResource(load,{branchId:lead.branchId});const preferences=useRemoteResource(leadIntakeService.preferences,{id:lead.id});const courseId=Form.useWatch('courseId',form) as number|undefined;
@@ -17,6 +17,6 @@ export default function LeadPreferencesModal({lead,onClose,onSaved}:{lead:LeadDt
  <Form.Item name="courseId" label="Khóa học quan tâm"><Select allowClear showSearch optionFilterProp="label" loading={options.loading} options={options.data?.courses.map(c=>({value:c.id,label:c.code+' · '+c.name}))} onChange={()=>form.setFieldValue('classId',undefined)}/></Form.Item>
  <Form.Item name="classId" label="Lớp mong muốn"><Select allowClear showSearch optionFilterProp="label" loading={options.loading} options={options.data?.classes.filter(c=>!courseId||c.courseId===courseId).map(c=>({value:c.id,label:c.code+' · '+c.name}))} onChange={id=>{const selected=options.data?.classes.find(c=>c.id===id);if(selected)form.setFieldValue('courseId',selected.courseId);}}/></Form.Item>
  <Form.Item name="preferredTime" label="Khung giờ phù hợp" rules={[{max:500}]}><Input.TextArea rows={2} maxLength={500} placeholder="Ví dụ: buổi tối thứ 2, 4, 6"/></Form.Item><Form.Item name="reason" label="Lý do cập nhật" rules={[{required:true,whitespace:true,min:3,max:500}]}><Input.TextArea rows={2} maxLength={500}/></Form.Item></Form>
- {!!preferences.data?.websiteChoices.length&&<><Typography.Text strong>Các yêu cầu từ website gần đây</Typography.Text>{preferences.data.websiteChoices.slice(0,5).map((w,i)=><Typography.Paragraph key={i} type="secondary">{displayDate(w.submittedAt)} · {w.classSlug??w.courseSlug??w.programSlug??'Tư vấn chung'}</Typography.Paragraph>)}</>}
+ {preferences.data&&<WebsiteChoices choices={preferences.data.websiteChoices}/>}
  <Typography.Text type="secondary">Bỏ chọn rồi lưu để xóa nhu cầu cũ. Lịch sử trước và sau được giữ lại.</Typography.Text><Button onClick={()=>{options.reload();preferences.reload();}}>Tải lại lựa chọn</Button></Space></Modal>;
 }

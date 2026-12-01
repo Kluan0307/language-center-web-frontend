@@ -138,6 +138,7 @@ export default function AccountManagement({ fixedRole }: { fixedRole?: 'ADMIN' |
       <Button icon={<RefreshCw size={16} />} onClick={() => { resource.reload(); branches.reload(); }} loading={resource.loading}>Tải lại</Button>
       <Button type="primary" icon={<Plus size={16} />} disabled={!canCreate} onClick={openCreate}>{fixedRole === 'ADMIN' ? 'Tạo quản trị viên' : 'Tạo tài khoản'}</Button>
     </>}>
+    <Alert style={{marginBottom:16}} type="info" showIcon title={fixedRole?'Hồ sơ nhân sự và quyền đăng nhập':'Quản lý quyền đăng nhập'} description={fixedRole?'Thông tin công việc, chuyên môn và phân công nằm trong hồ sơ nhân sự. Khóa tài khoản chỉ chặn đăng nhập; không tự đổi lớp hoặc lịch đã được phân công.':'Chỉ cấp role và chi nhánh cần thiết. Khi nhân sự thay đổi công việc, cần kiểm tra riêng phân công lớp/lịch trước khi khóa tài khoản.'}/>
     {branches.error && <Alert showIcon type="warning" title="Chưa tải được thông tin chi nhánh" description={branches.error}
       action={<Button onClick={branches.reload}>Thử lại</Button>} />}
     {!branches.loading && !branches.error && !canCreate && <Alert showIcon type="warning" title="Chưa thể tạo tài khoản"

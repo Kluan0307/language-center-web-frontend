@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';import vm from 'node:vm';const source=await readFile(new URL('../src/utils/reportMetrics.ts',import.meta.url),'utf8');const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,module={exports:{}};vm.runInNewContext('(function(module,exports){'+output+'\n})',{Intl})(module,module.exports);const {safePercent,reportDifference,AGING_LABELS}=module.exports;
+test('attendance or conversion with no denominator is unknown rather than zero percent',()=>{assert.equal(safePercent(0,0),null);assert.equal(safePercent(1,3),33.33);assert.equal(safePercent(2,4),50);});
+test('count comparisons preserve absolute difference and avoid division by zero',()=>{assert.match(reportDifference(4,0),/không tính %/);assert.match(reportDifference(4,2),/100%/);assert.match(reportDifference(2,4),/-50%/);});
+test('aging distinguishes due today from overdue brackets',()=>{assert.match(AGING_LABELS.NOT_DUE,/hôm nay/);assert.equal(Object.keys(AGING_LABELS).length,5);});
+
+test('negative comparison bases never claim to be zero or divide by a negative base',()=>{assert.match(reportDifference(100,-50),/so sánh âm, không tính %/);assert.doesNotMatch(reportDifference(100,-50),/bằng 0/);});

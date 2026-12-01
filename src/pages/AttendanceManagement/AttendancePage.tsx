@@ -1,11 +1,13 @@
-import {safeReturn} from '../../utils/contextNavigation';
+import {useAuth} from '../../hooks/useAuth';
+import {ContextLink} from '../../components/Common/ContextLink';
+import {safeReturn,returnLabel} from '../../utils/contextNavigation';
 import {dateOr} from '../../utils/scheduleView';
 import {useNavigate} from 'react-router-dom';
 import SheetEditor from './SheetEditor';
 import SessionAttendance from './SessionAttendance';
 import {useState} from 'react';
-import {Link,useSearchParams} from 'react-router-dom';
-import {Alert,App,Button,Card,DatePicker,Input,Select,Table,Tabs,Typography} from 'antd';
+import {useSearchParams} from 'react-router-dom';
+import {Alert,App,Button,Card,DatePicker,Input,Select,Space,Table,Tabs,Typography} from 'antd';
 import dayjs from 'dayjs';
 import {ManagementLayout,Filters} from '../../components/Layout/ManagementLayout';
 import {BranchFilter,LoadError} from '../../components/Common/Academic';
@@ -17,7 +19,7 @@ import {businessDate} from '../../utils/academic';
 import {positiveId} from '../../utils/admissions';
 import {displayDate} from '../../utils/display';
 function LegacyAttendancePage(){
- const {modal}=App.useApp();const branches=useBranches();const [params,setParams]=useSearchParams();
+ const {user}=useAuth();const {modal}=App.useApp();const branches=useBranches();const [params,setParams]=useSearchParams();
  const classId=positiveId(params.get('classId'))??null;const router=useNavigate();const returnTo=safeReturn(params.get('returnTo'));
  const date=dateOr(params.get('date'),businessDate());
  const branchId=positiveId(params.get('branchId'));const setBranchId=(branchId?:number)=>setParams(p=>{const n=new URLSearchParams(p);if(branchId)n.set('branchId',String(branchId));else n.delete('branchId');n.delete('classId');return n;});const classes=useRemoteResource(classService.all,{branchId});
@@ -31,8 +33,8 @@ function LegacyAttendancePage(){
  function selectDate(next:string){navigate(()=>{setParams(p=>{const n=new URLSearchParams(p);n.set('date',next);return n;});setTab('sheet');});}
  const visibleSummary=summary.data?.filter(r=>r.studentName.toLowerCase().includes(search.toLowerCase()))??[];
  return <ManagementLayout backNavigation={false} title="Điểm danh" description="Ghi nhận theo buổi học, xem lịch sử và tổng hợp chuyên cần theo đăng ký."
-  actions={<>{returnTo&&<Button disabled={busy} onClick={()=>navigate(()=>router(returnTo))}>Quay lại</Button>}<Button disabled={busy} onClick={()=>navigate(()=>{sheet.reload();history.reload();summary.reload();})}>Tải lại</Button></>}>
-  <Card><Alert showIcon type="info" title="Điểm danh theo buổi thực tế" description={<Link to="/schedule">Mở lịch học để chọn đúng buổi, gồm cả học bù và dạy thay.</Link>} style={{marginBottom:16}}/><Filters>
+  actions={<>{returnTo&&<Button disabled={busy} onClick={()=>navigate(()=>router(returnTo))}>{returnLabel(returnTo)}</Button>}<Button disabled={busy} onClick={()=>navigate(()=>{sheet.reload();history.reload();summary.reload();})}>Tải lại</Button></>}>
+  <Card><Alert showIcon type="info" title="Điểm danh theo buổi thực tế" description={<Button type="link" disabled={busy} onClick={()=>navigate(()=>router((user?.role==='TEACHER'?'/my-schedule':'/schedule')+'?'+new URLSearchParams({...(classId?{classId:String(classId)}:{}),...(branchId?{branchId:String(branchId)}:{}),date}).toString()))}>Mở lịch để chọn đúng buổi, gồm cả học bù và dạy thay.</Button>} style={{marginBottom:16}}/><Filters>
    <BranchFilter branches={branches.data} loading={branches.loading} value={branchId} onChange={id=>navigate(()=>{setBranchId(id);})}/>
    <Select className="filter" style={{minWidth:300}} aria-label="Lớp điểm danh" placeholder="Chọn lớp" allowClear showSearch optionFilterProp="label" value={classId??undefined} disabled={busy} loading={classes.loading}
     options={classes.data?.map(c=>({value:c.id,label:c.code+' · '+c.name}))} onChange={selectClass}/>
@@ -56,4 +58,5 @@ function LegacyAttendancePage(){
  </ManagementLayout>;
 }
 
-export default function AttendancePage(){const [params]=useSearchParams();const id=positiveId(params.get('sessionId'));return id?<SessionAttendance id={id}/>:<LegacyAttendancePage/>;}
+function AttendanceEntry(){const {user}=useAuth();return <ManagementLayout title="Điểm danh" description="Chọn buổi học thực tế để ghi nhận đúng lớp, ngày và giáo viên được phân công."><Card title="Bạn muốn thực hiện việc gì?"><Alert type="info" showIcon title="Bắt đầu từ lịch buổi học" description="Trong lịch, chọn buổi cần xử lý rồi mở Điểm danh. Buổi học bù và dạy thay được quản lý riêng." style={{marginBottom:16}}/><Space wrap><ContextLink to={(user?.role==='TEACHER'?'/my-schedule':'/schedule')+'?date='+businessDate()}><Button type="primary">Chọn buổi để điểm danh</Button></ContextLink><ContextLink to="/attendance?view=history"><Button>Lịch sử và tổng hợp theo lớp</Button></ContextLink></Space></Card></ManagementLayout>;}
+export default function AttendancePage(){const [params]=useSearchParams();const id=positiveId(params.get('sessionId'));return id?<SessionAttendance id={id}/>:positiveId(params.get('classId'))||params.get('view')==='history'?<LegacyAttendancePage/>:<AttendanceEntry/>;}

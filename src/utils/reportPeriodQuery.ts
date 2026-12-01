@@ -1,0 +1,6 @@
+import type {CashQuery,CashPeriod,Compare,Grouping} from '../services/cashReportService';
+export function reportPeriodQuery(p:URLSearchParams,today:string):Omit<CashQuery,'branchId'|'allAssigned'>{
+ const period=p.get('cashPeriod')??(p.has('from')||p.has('to')?'CUSTOM':'MONTH');const comparison=p.get('comparison')??'PREVIOUS';
+ return {period:period as CashPeriod,anchor:period==='CUSTOM'?undefined:p.get('anchor')??today,from:period==='CUSTOM'?p.get('from')??undefined:undefined,to:period==='CUSTOM'?p.get('to')??undefined:undefined,comparison:comparison as Compare,compareFrom:comparison==='CUSTOM'?p.get('compareFrom')??undefined:undefined,compareTo:comparison==='CUSTOM'?p.get('compareTo')??undefined:undefined,grouping:(p.get('grouping')??(['YEAR','QUARTER'].includes(period)?'MONTH':'DAY')) as Grouping,courseId:p.get('cashCourse')?Number(p.get('cashCourse')):undefined,method:p.get('cashMethod')??undefined};
+}
+export function changeText(absolute:number,percent:number|null,basis:string){const delta=new Intl.NumberFormat('vi-VN').format(absolute);if(basis==='ZERO_BASE')return 'Chênh lệch '+delta+' ₫ · kỳ trước bằng 0, không tính %';if(basis==='NEGATIVE_BASE')return 'Chênh lệch '+delta+' ₫ · kỳ trước thu ròng âm, không tính %';return 'Chênh lệch '+delta+' ₫ · '+(percent===null?'—':(percent>0?'+':'')+percent+'%');}

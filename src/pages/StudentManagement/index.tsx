@@ -1,8 +1,11 @@
+import {ContextLink} from '../../components/Common/ContextLink';
+import StudentOverview from './StudentOverview';
+import {registrationHref} from '../../utils/admissionJourney';
+import {AssessmentNextStep} from '../../components/Common/AssessmentNextStep';
 import {scopeLabel as pageScopeLabel} from '../../utils/managementScope';
 import StudentProfileTabs from './StudentProfileTabs';
 import StudentFinancePanel from './StudentFinancePanel';
 import StudentSupportPanel from './StudentSupportPanel';
-import { ContextLink } from '../../components/Common/ContextLink';
 import StudentAccountPanel from './StudentAccountPanel';
 import TableActions from '../../components/Common/TableActions';
 import { useListQuery } from "../../hooks/useListQuery";
@@ -38,18 +41,24 @@ function StudentStatusForm({ student, onClose, onSaved, }: {
     }>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
-    return (<Modal open title="Trạng thái hồ sơ học viên" okText="Lưu trạng thái" cancelText="Hủy" confirmLoading={busy} onCancel={() => {
+    const latest=useRemoteResource(studentService.detail,{id:student.id});const selected=Form.useWatch('status',form);
+    const active=latest.data?.enrollments.filter(e=>e.studyStatus==='STUDYING')??[],reserved=latest.data?.enrollments.filter(e=>e.studyStatus==='RESERVED')??[];
+    useEffect(()=>{if(latest.data)form.setFieldsValue({status:latest.data.student.status});},[form,latest.data]);
+    const blocked=(value:StudentState)=>value!=='STUDYING'&&active.length>0||value==='GRADUATED'&&reserved.length>0;
+    return (<Modal open title="Tình trạng hồ sơ học viên" okButtonProps={{disabled:latest.loading||!!latest.error||!latest.data||blocked(selected)||selected===latest.data.student.status}} okText="Lưu trạng thái" cancelText="Hủy" confirmLoading={busy} onCancel={() => {
             if (!busy)
                 onClose();
         }} onOk={() => form.submit()} closable={!busy} maskClosable={!busy} cancelButtonProps={{ disabled: busy }}>
+      <LoadError error={latest.error} reload={latest.reload}/>
+      {(active.length>0||reserved.length>0)&&<Alert style={{marginBottom:12}} type="warning" showIcon title={active.length+' đăng ký đang học · '+reserved.length+' đăng ký bảo lưu'} description="Xử lý các đăng ký liên quan trước khi tạm ngừng hoặc hoàn thành hồ sơ." action={<ContextLink to={'/enrollment?studentId='+student.id+'&branchId='+student.branchId}>Xem các đăng ký</ContextLink>}/>}
       <Alert type="info" showIcon title="Trạng thái hồ sơ không tự đổi các đăng ký lớp" description="Trước khi tạm ngừng hoặc hoàn thành hồ sơ, hãy bảo lưu/kết thúc các đăng ký đang học. Muốn ghi danh hoặc học lại, hồ sơ cần ở trạng thái Đang học." style={{ marginBottom: 16 }}/>
       <Form form={form} initialValues={{ status: student.status }} layout="vertical" disabled={busy} onFinish={async ({ status, reason }) => {
-            if (busy)
+            if (busy||!latest.data||blocked(status))
                 return;
             setBusy(true);
             setError(undefined);
             try {
-                onSaved(await studentService.status(student.id, status, reason, student.version));
+                onSaved(await studentService.status(student.id, status, reason, latest.data.student.version));
             }
             catch (e) {
                 setError(getErrorMessage(e));
@@ -62,7 +71,7 @@ function StudentStatusForm({ student, onClose, onSaved, }: {
         <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
           <Select options={Object.entries(STUDENT_LABELS).map(([value, label]) => ({
             value,
-            label,
+            label,disabled:blocked(value as StudentState),
         }))}/>
         </Form.Item>
         <Form.Item name="reason" label="Lý do" rules={[{ required: true, whitespace: true, min: 3, max: 500 }]}>
@@ -83,10 +92,8 @@ export default function StudentManagement() {
     const [query, setQuery] = useListQuery<StudentQuery>(Object.keys(STUDENT_LABELS));
     const focusStudent = (id: number | null) => setParams((p) => {
         const n = new URLSearchParams(p);
-        if (id === null)
-            n.delete("studentId");
-        else
-            n.set("studentId", String(id));
+        if(id===null){n.delete('studentId');n.delete('studentTab');n.delete('returnTo');}
+        else {if(positiveId(p.get('studentId'))!==id){n.delete('studentTab');n.delete('returnTo');}n.set('studentId',String(id));}
         return n;
     });
     const list = useRemoteResource(studentService.list, query);
@@ -131,14 +138,14 @@ export default function StudentManagement() {
                 })
             },
             {
-                key: "action-2", label: "Trạng thái", onClick: () => setStatusTarget(student)
+                key: "action-2", label: "Tình trạng hồ sơ", onClick: () => setStatusTarget(student)
             },
             {
-                key: "action-3", label: "Đăng ký lớp", to: `/enrollment?studentId=${student.id}`
+                key: "action-3", label: "Đăng ký lớp", to: registrationHref(student.id,undefined,student.branchId)
             },
             {
                 key: "action-4", label: "Xóa", icon: <Trash2 size={14}/>, loading: busyId === student.id, danger: true, disabled: busyId !== null, confirm: {
-                    title: "Xóa học viên?", okText: "Xóa", cancelText: "Hủy", content: "Chỉ xóa được hồ sơ chưa có đăng ký và không được Lead chuyển đổi tham chiếu.", okButtonProps: {
+                    title: "Xóa học viên?", okText: "Xóa", cancelText: "Hủy", content: "Chỉ xóa được hồ sơ chưa có đăng ký và không được lần tiếp nhận khách hàng tham chiếu.", okButtonProps: {
                         danger: true
                     }, onOk: () => remove(student)
                 }
@@ -256,8 +263,9 @@ export default function StudentManagement() {
             <Space wrap style={{ marginBottom: 20 }}>
               {actions(s, false)}
             </Space>
+            {detailTab==='assessment'&&<AssessmentNextStep studentId={s.id}/>}
             <StudentProfileTabs activeKey={detailTab} onChange={setDetailTab} items={[
-                { key: "overview", label: "Tổng quan", children: <Space orientation="vertical" size={16} style={{ width: "100%" }}><Descriptions bordered column={1} items={[{ key: "phone", label: "Liên hệ", children: <span>{s.phone}{s.email ? " · " + s.email : ""}</span> }, { key: "classes", label: "Lớp đang học", children: detail.data?.enrollments.some(e => e.studyStatus === "STUDYING") ? detail.data.enrollments.filter(e => e.studyStatus === "STUDYING").map(e => <div key={e.id}><ContextLink to={"/classes?classId=" + e.classId + "&branchId=" + s.branchId}>{e.classCode + " · " + e.className}</ContextLink></div>) : "Chưa có lớp đang học" }, { key: "count", label: "Lịch sử ghi danh", children: (detail.data?.enrollments.length ?? 0) + " đăng ký (gồm chuyển/bảo lưu/kết thúc)" }]}/><Typography.Paragraph type="secondary">Chọn Học tập để xem quá trình và kết quả; Tài chính để theo dõi học phí, giao dịch và phiếu thu.</Typography.Paragraph><Space wrap size={16}><ContextLink to={"/tuition?studentId=" + s.id + "&branchId=" + s.branchId}>Học phí & công nợ</ContextLink><ContextLink to={"/enrollment?studentId=" + s.id + "&branchId=" + s.branchId}>Đăng ký lớp</ContextLink><ContextLink to={"/support-requests?studentId=" + s.id + "&branchId=" + s.branchId + "&queue=ALL"}>Hỗ trợ</ContextLink></Space></Space> },
+                {key:'overview',label:'Tổng quan',children:<StudentOverview key={s.id+':'+s.version} student={s} enrollments={detail.data?.enrollments??[]} onStatus={()=>setStatusTarget(s)} onFinance={()=>setDetailTab('finance')}/>},
                 { key: "finance", label: "Tài chính", children: detailTab === "finance" ? <StudentFinancePanel key={s.id} studentId={s.id} branchId={s.branchId}/> : null },
                 { key: "support", label: "Hỗ trợ", children: detailTab === "support" ? <StudentSupportPanel key={s.id} studentId={s.id} branchId={s.branchId}/> : null },
                 {
@@ -357,7 +365,7 @@ export default function StudentManagement() {
                             },
                             {
                                 title: "Chi tiết",
-                                render: (_, e) => (<Link to={`/enrollment?studentId=${s.id}&enrollmentId=${e.id}`}>
+                                render: (_, e) => (<Link to={`/enrollment?studentId=${s.id}&enrollmentId=${e.id}&branchId=${s.branchId}`}>
                               Xem đăng ký
                             </Link>),
                             },

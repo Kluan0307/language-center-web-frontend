@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import {allowedEnrollmentIntents,enrollmentIntents,type EnrollmentIntent} from '../../utils/managementJourney';
+import { useCallback, useRef, useState } from "react";
 import axios from "axios";
 import { Button } from "antd";
 import EnrollmentPlacement from "../../components/Common/Placement/EnrollmentPlacement";
@@ -24,8 +25,6 @@ import { enrollmentService } from "../../services/admissionsService";
 import { LoadError } from "../../components/Common/Academic";
 import { getErrorMessage } from "../../utils/apiErrors";
 import {
-  nextStudyStates,
-  STUDY_LABELS,
   existingClassEnrollment,
 } from "../../utils/admissions";
 import { displayDate } from "../../utils/display";
@@ -40,11 +39,13 @@ async function loadTargets(
 function EnrollmentActionForm({
   record,
   mode,
+  intent,
   onClose,
   onSaved,
 }: {
   record: EnrollmentDto;
   mode: "status" | "transfer";
+  intent:EnrollmentIntent;
   onClose: () => void;
   onSaved: (record: EnrollmentDto) => void;
 }) {
@@ -54,7 +55,9 @@ function EnrollmentActionForm({
     reason: string;
     expectedReturnDate?: Dayjs;
   }>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);const saving=useRef(false);
+  const definition=enrollmentIntents[intent];const validIntent=allowedEnrollmentIntents(record.studyStatus).includes(intent);
+  const [review,setReview]=useState<{studyStatus:Exclude<StudyState,'TRANSFERRED'>;newClassId?:number;reason:string;expectedReturnDate?:Dayjs}|null>(null);
   const [error, setError] = useState<string>();
   const source = useRemoteResource(classService.detail, {
     id: mode === "transfer" ? record.classId : null,
@@ -69,7 +72,7 @@ function EnrollmentActionForm({
   const billing = useRemoteResource(enrollmentService.billing, {
     id: mode === "transfer" ? record.id : null,
   });
-  const studyStatus = Form.useWatch("studyStatus", form);
+  const studyStatus = definition.status;
   const chosen = Form.useWatch("newClassId", form) as number | undefined;
   const [gate, setGate] = useState<GateState>({ allowed: false });
   const gateChanged = useCallback((s: GateState) => setGate(s), []);
@@ -86,12 +89,13 @@ function EnrollmentActionForm({
         if (
           e &&
           e.studyStatus === attemptedStatus &&
-          e.version > record.version
+          e.version > record.version && (studyStatus!=="RESERVED"||e.expectedReturnDate===review?.expectedReturnDate?.format("YYYY-MM-DD"))
         ) {
           onSaved(e);
           return;
         }
       }
+      if(mode==='status'){setError('Chưa xác nhận được thay đổi. Kiểm tra lại kết quả; không gửi một thao tác khác khi kết nối chưa ổn định.');return;}
       if (gate.approvalId) {
         const a = await placementGate.get(gate.approvalId);
         if (a.consumedEnrollmentId) {
@@ -111,11 +115,11 @@ function EnrollmentActionForm({
         classId: targetId,
         studyStatus: "STUDYING",
       });
-      if (list.content[0]) {
-        onSaved(list.content[0]);
+      const recovered=list.content.find(e=>e.id!==record.id&&!history.data?.some(old=>old.id===e.id)&&e.billingEnrollmentId===(record.billingEnrollmentId??record.id));
+      if (recovered) {
+        onSaved(recovered);
         return;
       }
-      setUncertain(false);
       setError(
         "Chưa tìm thấy kết quả đã lưu. Tải lại đề nghị và kiểm tra trước khi gửi lại.",
       );
@@ -132,9 +136,10 @@ function EnrollmentActionForm({
     reason: string;
     expectedReturnDate?: Dayjs;
   }) {
-    if (busy || uncertain || (needsGate && !gate.allowed)) return;
+    if (saving.current || busy || uncertain || !validIntent || (needsGate && !gate.allowed)) return;
+    saving.current=true;
     setBusy(true);
-    setAttemptedStatus(values.studyStatus);
+    setAttemptedStatus(definition.status);
     setError(undefined);
     try {
       const saved =
@@ -148,35 +153,35 @@ function EnrollmentActionForm({
             )
           : await enrollmentService.status(
               record.id,
-              values.studyStatus,
+              definition.status!,
               values.reason,
               record.version,
-              values.expectedReturnDate?.format("YYYY-MM-DD"),
+              studyStatus==="RESERVED"?values.expectedReturnDate?.format("YYYY-MM-DD"):undefined,
               needsGate ? gate.approvalId : undefined,
             );
       onSaved(saved);
     } catch (e) {
       setError(getErrorMessage(e));
-      if (axios.isAxiosError(e) && !e.response) setUncertain(true);
+      if (axios.isAxiosError(e) && (!e.response||e.response.status>=500||[408,429].includes(e.response.status))) setUncertain(true);
     } finally {
-      setBusy(false);
+      saving.current=false;setBusy(false);
     }
   }
   return (
     <Modal
       open
-      title={mode === "transfer" ? "Chuyển lớp" : "Cập nhật trạng thái học"}
+      title={definition.label}
       width={680}
-      okText={mode === "transfer" ? "Xác nhận chuyển lớp" : "Lưu trạng thái"}
+      okText={review?"Xác nhận thay đổi":"Kiểm tra thay đổi"}
       cancelText="Hủy"
-      onOk={() => form.submit()}
+      onOk={() => review?void save(review):form.submit()}
       confirmLoading={busy}
       okButtonProps={{
         disabled:
-          uncertain ||
+          !validIntent || uncertain ||
           (needsGate && !gate.allowed) ||
           (mode === "transfer" &&
-            (source.loading ||
+            (billing.loading || !!billing.error || source.loading ||
               targets.loading ||
               history.loading ||
               !!source.error ||
@@ -188,6 +193,8 @@ function EnrollmentActionForm({
       maskClosable={!busy}
       cancelButtonProps={{ disabled: busy }}
     >
+      {!validIntent&&<Alert type="warning" showIcon title="Đăng ký đã thay đổi" description="Thao tác này không còn phù hợp với trạng thái hiện tại. Đóng cửa sổ và kiểm tra lại đăng ký."/>}
+      {review&&<Alert style={{marginBottom:16}} type={intent==='drop'?'warning':'info'} showIcon title="Kiểm tra ảnh hưởng trước khi xác nhận" description={<><p>{definition.impact}</p><p>{record.classCode+' · '+record.className}{target?' → '+target.code+' · '+target.name:''}</p>{studyStatus==='RESERVED'&&<p>Ngày dự kiến trở lại: {review.expectedReturnDate?.format('DD/MM/YYYY')}</p>}{mode==='transfer'&&billing.data&&<p>Học phí ghi danh gốc: {money(billing.data.tuitionFee)} · Giữ khoản học phí hiện tại</p>}<p>Lý do: {review.reason}</p><Button disabled={busy||uncertain} onClick={()=>setReview(null)}>Chỉnh sửa</Button></>}/>}
       {error && (
         <Alert
           type="error"
@@ -204,59 +211,29 @@ function EnrollmentActionForm({
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        title={
-          mode === "transfer"
-            ? "Giữ học phí gốc khi chuyển lớp"
-            : "Trạng thái học và tài chính được xử lý riêng"
-        }
-        description={
-          mode === "transfer"
-            ? "Chỉ chuyển sang lớp khác cùng khóa và cùng chi nhánh. Không tạo học phí lần hai."
-            : "Bảo lưu, hoàn thành hoặc ngừng học không tự hoàn tiền hay hủy học phí. Hồ sơ phải Đang học để học lại."
-        }
+        title="Ảnh hưởng của thao tác"
+        description={definition.impact}
       />
       <Form
         name="enrollmentAction"
+        style={{display:review?"none":undefined}}
         onValuesChange={() => {
           leave.changed();
         }}
         form={form}
         layout="vertical"
         initialValues={{
-          studyStatus: nextStudyStates(record.studyStatus).filter(s=>s!=="COMPLETED")[0],
+          studyStatus: definition.status,
           expectedReturnDate: record.expectedReturnDate
             ? dayjs(record.expectedReturnDate)
             : undefined,
         }}
         disabled={busy}
-        onFinish={save}
+        onFinish={values=>setReview(values)}
       >
-        {mode === "status" ? (
-          <Form.Item
-            name="studyStatus"
-            label="Trạng thái mới"
-            rules={[{ required: true }]}
-          >
-            <Select
-              options={[
-                ...nextStudyStates(record.studyStatus).filter(s=>s!=="COMPLETED"),
-                ...(record.studyStatus === "RESERVED"
-                  ? ["RESERVED" as const]
-                  : []),
-              ].map((value) => ({
-                value,
-                label:
-                  value === "STUDYING"
-                    ? "Học lại"
-                    : value === "RESERVED" && record.studyStatus === "RESERVED"
-                      ? "Cập nhật ngày dự kiến"
-                      : STUDY_LABELS[value],
-              }))}
-            />
-          </Form.Item>
-        ) : (
+        {mode === "status" ? <Form.Item name="studyStatus" hidden><Input/></Form.Item> : (
           <>
-            <LoadError error={source.error} reload={source.reload} />
+            <LoadError error={billing.error} reload={billing.reload}/><LoadError error={source.error} reload={source.reload} />
             <LoadError error={targets.error} reload={targets.reload} />
             <LoadError error={history.error} reload={history.reload} />
             <Form.Item
@@ -363,10 +340,10 @@ function EnrollmentActionForm({
         <Alert
           type="warning"
           title="Chưa rõ kết quả lưu. Kiểm tra đăng ký và đề nghị trước khi gửi lại."
-          action={
+          action={<>
             <Button loading={busy} onClick={() => void recover()}>
               Kiểm tra kết quả đã lưu
-            </Button>
+            </Button><Button disabled={busy} onClick={onClose}>Đóng, kiểm tra sau</Button></>
           }
         />
       )}
@@ -377,6 +354,7 @@ function EnrollmentActionForm({
 export default function EnrollmentActions(props: {
   record: EnrollmentDto;
   mode: "status" | "transfer";
+  intent:EnrollmentIntent;
   onClose: () => void;
   onSaved: (record: EnrollmentDto) => void;
 }) {

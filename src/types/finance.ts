@@ -50,7 +50,7 @@ export interface PaymentDto {
     recordedByName: string | null;
     note: string | null;
 }
-export interface TuitionQuery extends PageQuery {allAssigned?:boolean;
+export interface TuitionQuery extends PageQuery {allAssigned?:boolean;collectible?:boolean;
     status?: TuitionStatus;
     branchId?: number;
     classId?: number;

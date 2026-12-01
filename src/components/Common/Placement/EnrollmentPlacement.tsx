@@ -1,3 +1,5 @@
+import {ContextLink} from '../ContextLink';
+import {assessmentHref} from '../../../utils/admissionJourney';
 import AuditComparison from '../AuditComparison';
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -104,14 +106,17 @@ function ReasonDialog({
 export function ExceptionList({
   studentId,
   classId,
+  exceptionId,
   context,
   onChanged,
 }: {
   studentId?: number;
   classId?: number;
+  exceptionId?:number;
   context?: PlacementContext;
   onChanged?: () => void;
 }) {
+  const selected=useRemoteResource(placementGate.detail,{id:exceptionId??null});
   const [page, setPage] = useState(0);
   const list = useRemoteResource(placementGate.list, {
     studentId,
@@ -127,18 +132,19 @@ export function ExceptionList({
   const navigate = useNavigate();
   const manager = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const reload = () => {
-    list.reload();
+    list.reload();selected.reload();
     onChanged?.();
   };
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
       <Button onClick={reload}>Tải lại đề nghị ngoại lệ</Button>
+      {selected.error&&<Alert type="error" title={selected.error}/>}
       {list.error && <Alert type="error" title={list.error} />}
       <Table<PlacementException>
         rowKey="id"
         size="small"
-        loading={list.loading}
-        dataSource={list.data?.content.filter(
+        loading={exceptionId?selected.loading:list.loading}
+        dataSource={(exceptionId?(selected.data?[selected.data]:[]):list.data?.content)?.filter(
           (a) =>
             !context ||
             (a.context.intent === context.intent &&
@@ -148,7 +154,7 @@ export function ExceptionList({
         pagination={{
           current: page + 1,
           pageSize: 10,
-          total: list.data?.totalElements,
+          total: exceptionId?(selected.data?1:0):list.data?.totalElements,
           onChange: (p) => setPage(p - 1),
         }}
         columns={[
@@ -347,6 +353,7 @@ export default function EnrollmentPlacement({
               </>
             }
           />
+          {context.intent==='ENROLL'&&['MISSING_ASSESSMENT','PROGRAM_MISMATCH','LEVEL_MISMATCH'].includes(p.academicStatus)&&<ContextLink to={assessmentHref(context.studentId,context.classId)}><Button>Bổ sung đánh giá đầu vào</Button></ContextLink>}
           <Descriptions
             size="small"
             column={1}

@@ -1,3 +1,4 @@
+import {classHref} from '../../utils/teachingJourney';
 import {ContextLink} from '../../components/Common/ContextLink';
 import {useAuth} from '../../hooks/useAuth';
 import AuditComparison from '../../components/Common/AuditComparison';
@@ -80,7 +81,7 @@ export default function SessionDetails({
           {s.sessionDate>businessDate()&&<Alert type="info" showIcon title="Điểm danh mở vào ngày học" style={{marginBottom:16}}/>}
           {s.status==='CANCELLED'&&<Alert type="info" showIcon title="Buổi đã hủy không nhận điểm danh; xem buổi bù nếu đã được xếp." style={{marginBottom:16}}/>}
           {s.classClosed&&<Alert type="info" showIcon title="Lớp đã đóng; thay đổi lịch cần quản lý xem xét lại lớp." style={{marginBottom:16}}/>}
-          {primary?<Space wrap size={16} style={{marginBottom:16}}><ContextLink to={(user?.role==='TEACHER'?'/my-classes':'/classes')+'?classId='+s.classId}>Hồ sơ lớp</ContextLink>{user?.role!=='STAFF'&&<><ContextLink to={'/exams?classId='+s.classId}>Bài kiểm tra</ContextLink><ContextLink to={'/grades?classId='+s.classId}>Bảng điểm</ContextLink></>}<ContextLink to={'/documents?classId='+s.classId}>Tài liệu lớp</ContextLink></Space>:user?.role==='TEACHER'&&<Alert type="info" showIcon title="Phân công buổi dạy không cấp quyền quản lý toàn bộ lớp." style={{marginBottom:16}}/>}
+          {primary?<Space wrap size={16} style={{marginBottom:16}}><ContextLink to={classHref(user?.role==='TEACHER'?'/my-classes':'/classes',{id:s.classId,branchId:s.branchId})}>Hồ sơ lớp</ContextLink>{user?.role!=='STAFF'&&<><ContextLink to={classHref('/exams',{id:s.classId,branchId:s.branchId})}>Bài kiểm tra</ContextLink><ContextLink to={classHref('/grades',{id:s.classId,branchId:s.branchId})}>Bảng điểm</ContextLink></>}<ContextLink to={classHref('/documents',{id:s.classId,branchId:s.branchId})}>Tài liệu lớp</ContextLink></Space>:user?.role==='TEACHER'&&<Alert type="info" showIcon title="Phân công buổi dạy không cấp quyền quản lý toàn bộ lớp." style={{marginBottom:16}}/>}
           <SessionTimeCorrection
             session={s}
             onSaved={() => {

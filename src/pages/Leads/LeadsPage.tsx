@@ -1,9 +1,11 @@
+import {leadNextStep} from '../../utils/managementJourney';
+import {ContextLink} from '../../components/Common/ContextLink';
 import LeadPreferencesModal from './LeadPreferencesModal';
 import {useListQuery} from '../../hooks/useListQuery';
 import TableActions from '../../components/Common/TableActions';
 import {useEffect,useState} from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { App, Button, Card, Checkbox, Descriptions, Drawer, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Alert, Button, Card, Checkbox, Descriptions, Drawer, Input, Select, Space, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { Eye, Pencil, Plus, RefreshCw, UserCheck, PhoneCall } from 'lucide-react';
 import { ManagementLayout, Filters } from '../../components/Layout/ManagementLayout';
@@ -43,12 +45,12 @@ export default function LeadsPage() {
   const [preference,setPreference]=useState<LeadDto|null>(null);
   const [convert, setConvert] = useState<LeadDto | null>(null);
   function saved(lead: LeadDto, converted = false) {
-    setFormState(null); setCare(null);setAssignment(null); setConvert(null);setPreference(null);setPreference(null);setPreference(null);setPreference(null);setPreference(null);setPreference(null);
+    setFormState(null); setCare(null);setAssignment(null); setConvert(null);setPreference(null);
     list.reload(); detail.reload(); setParams(p=>{const n=new URLSearchParams(p);n.set('leadId',String(lead.id));return n;});
-    message.success(converted ? 'Đã lưu kết quả tiếp nhận học viên.' : 'Đã lưu thông tin Lead.');
+    message.success(converted ? 'Đã lưu kết quả tiếp nhận học viên.' : 'Đã lưu thông tin khách hàng.');
   }
   function hasPendingIntake(lead:LeadDto){try{return !!sessionStorage.getItem('lc:intake:'+user?.accountId+':'+lead.id);}catch{return false;}}
-  const actions = (lead: LeadDto) => <TableActions items={[
+  const actions = (lead: LeadDto, includeView=true) => <TableActions items={[
     ...((canWrite(lead) && lead.status !== 'CONVERTED') ? ([
         {
             key: "action-1", label: "Sửa", icon: <Pencil size={14}/>, onClick: () => setFormState({
@@ -63,16 +65,16 @@ export default function LeadsPage() {
         {
             key: "action-3", label: "Phân công", onClick: () => setAssignment(lead)
         }
-    ]) : []), ...((canWrite(lead) && (canConvertLead(lead.status)||hasPendingIntake(lead))) ? ([
+    ]) : []), ...((includeView && canWrite(lead) && (canConvertLead(lead.status)||hasPendingIntake(lead))) ? ([
         {
             key: "action-4", label: hasPendingIntake(lead)?"Kiểm tra tiếp nhận":"Tiếp nhận học viên", icon: <UserCheck size={14}/>, onClick: () => setConvert(lead)
         }
     ]) : []), ...((lead.convertedStudent) ? ([
         {
-            key: "action-5", label: "Hồ sơ học viên", to: `/students?studentId=${lead.convertedStudent.id}`
+            key: "action-5", label: "Hồ sơ học viên", to: `/students?studentId=${lead.convertedStudent.id}&branchId=${lead.branchId}`
         }
     ]) : [])
-]}><Button size="small" icon={<Eye size={14}/>} onClick={() => setParams(p=>{const n=new URLSearchParams(p);n.set('leadId',String(lead.id));return n;})}>Xem</Button></TableActions>;
+ ].filter(item=>includeView||item.key!=='action-2'||leadNextStep(lead.status,hasPendingIntake(lead),!!lead.convertedStudent).key!=='care')}>{includeView&&<Button size="small" icon={<Eye size={14}/>} onClick={() => setParams(p=>{const n=new URLSearchParams(p);n.set('leadId',String(lead.id));return n;})}>Xem</Button>}</TableActions>;
   const columns: TableColumnsType<LeadDto> = [
     { title: 'Khách hàng', key: 'name', width: 230, render: (_, lead) => <div>
       <Button type="link" style={{ padding: 0 }} onClick={() => setParams(p=>{const n=new URLSearchParams(p);n.set('leadId',String(lead.id));return n;})}>{lead.fullName}</Button>
@@ -86,34 +88,40 @@ export default function LeadsPage() {
     ...(user?.role === 'SUPER_ADMIN' ? [{ title: 'Chi nhánh', dataIndex: 'branchId', render: (id: number) => branchLabel(branches.data, id) }] : []),
     { title: 'Thao tác', key: 'actions', fixed: 'right', width: 160, render: (_, lead) => actions(lead) },
   ];
-  return <ManagementLayout title="Khách hàng tiềm năng" description="Tiếp nhận, chăm sóc và chuyển đổi Lead thành học viên."
+  return <ManagementLayout title="Khách hàng tiềm năng" description="Tiếp nhận, chăm sóc và tiếp nhận khách hàng thành học viên."
     actions={<><Button icon={<RefreshCw size={16} />} onClick={() => { list.reload(); detail.reload(); }} loading={list.loading}>Tải lại</Button>
-      <Button type="primary" icon={<Plus size={16} />} onClick={() => setFormState({ editing: null })}>Thêm Lead</Button></>}>
+      <Button type="primary" icon={<Plus size={16} />} onClick={() => setFormState({ editing: null })}>Thêm khách hàng</Button></>}>
     <LoadError error={list.error} reload={list.reload} />
     <Card>
       <Filters>
         <Input.Search className="search" placeholder="Tìm tên, điện thoại hoặc email" allowClear enterButton value={search}
           onChange={(e) => { setSearch(e.target.value); if (!e.target.value) setQuery((q) => ({ ...q, keyword: undefined, page: 0 })); }}
           onSearch={(keyword) => setQuery((q) => ({ ...q, keyword: keyword.trim() || undefined, page: 0 }))} />
-        <Select className="filter" aria-label="Trạng thái Lead" placeholder="Tất cả trạng thái" allowClear value={query.status}
+        <Select className="filter" aria-label="Trạng thái khách hàng" placeholder="Tất cả trạng thái" allowClear value={query.status}
           options={Object.entries(LEAD_LABELS).map(([value, label]) => ({ value, label }))}
           onChange={(status) => setQuery((q) => ({ ...q, status, page: 0 }))} />
         <BranchFilter branches={branches.data} value={query.branchId} loading={branches.loading}
           onChange={(branchId) => setQuery((q) => ({ ...q, branchId, page: 0 }))} />
         <Select aria-label="Lọc lịch chăm sóc" allowClear placeholder="Tất cả lịch hẹn" value={query.followUp} onChange={followUp=>setQuery(q=>({...q,followUp,page:0}))} options={[{value:'OVERDUE',label:'Quá hẹn'},{value:'TODAY',label:'Hẹn hôm nay'},{value:'UPCOMING',label:'Sắp tới'},{value:'UNSCHEDULED',label:'Chưa có lịch hẹn'}]}/>
         <Checkbox checked={!!user && query.assignedTo === user.accountId}
-          onChange={(e) => setQuery((q) => ({ ...q, assignedTo: e.target.checked ? user?.accountId : undefined, page: 0 }))}>Lead của tôi</Checkbox>
-        <Typography.Text type="secondary">{list.loading?'Đang tải…':list.error?'—':list.data?.totalElements??'—'} Lead</Typography.Text>
+          onChange={(e) => setQuery((q) => ({ ...q, assignedTo: e.target.checked ? user?.accountId : undefined, page: 0 }))}>Khách hàng của tôi</Checkbox>
+        <Typography.Text type="secondary">{list.loading?'Đang tải…':list.error?'—':list.data?.totalElements??'—'} khách hàng</Typography.Text>
       </Filters>
       {!list.error&&<Table<LeadDto> columns={columns} rowKey="id" dataSource={list.data?.content ?? []} loading={list.loading} scroll={{ x: 1350 }}
-        locale={{ emptyText: list.error ? 'Chưa tải được dữ liệu' : 'Không có Lead phù hợp' }}
+        locale={{ emptyText: list.error ? 'Chưa tải được dữ liệu' : 'Không có khách hàng phù hợp' }}
         pagination={{ current: query.page + 1, pageSize: query.size, total: list.data?.totalElements ?? 0, showSizeChanger: true,
           pageSizeOptions: [10, 20, 50], onChange: (page, size) => setQuery((q) => ({ ...q, page: size !== q.size ? 0 : page - 1, size })) }} />}
     </Card>
-    <Drawer open={selectedId !== null} onClose={() => setParams(p=>{const n=new URLSearchParams(p);n.delete('leadId');return n;})} title="Thông tin Lead" size={680} loading={detail.loading}>
+    <Drawer open={selectedId !== null} onClose={() => setParams(p=>{const n=new URLSearchParams(p);n.delete('leadId');return n;})} title="Thông tin khách hàng" size={680} loading={detail.loading}>
       <LoadError error={detail.error} reload={detail.reload} />
       {detail.data && <>
-        <Space wrap style={{ marginBottom: 20 }}>{actions(detail.data)}{canWrite(detail.data)&&canConvertLead(detail.data.status)&&<Button type="primary" data-intake-primary onClick={()=>setConvert(detail.data!)}>Tiếp nhận học viên</Button>}</Space>
+        <Alert style={{marginBottom:16}} type="info" showIcon title={leadNextStep(detail.data.status,hasPendingIntake(detail.data),!!detail.data.convertedStudent).title} description={leadNextStep(detail.data.status,hasPendingIntake(detail.data),!!detail.data.convertedStudent).description}/>
+        <Space wrap style={{marginBottom:20}}>
+         {canWrite(detail.data)&&['intake','recover'].includes(leadNextStep(detail.data.status,hasPendingIntake(detail.data),!!detail.data.convertedStudent).key)&&<Button type="primary" data-intake-primary onClick={()=>setConvert(detail.data!)}>{hasPendingIntake(detail.data)?'Kiểm tra tiếp nhận':'Tiếp nhận học viên'}</Button>}
+         {canWrite(detail.data)&&leadNextStep(detail.data.status,hasPendingIntake(detail.data),!!detail.data.convertedStudent).key==='care'&&<Button type="primary" onClick={()=>setCare(detail.data!)}>Chăm sóc khách hàng</Button>}
+         {detail.data.convertedStudent&&<ContextLink to={'/students?studentId='+detail.data.convertedStudent.id+'&branchId='+detail.data.branchId}><Button type="primary">Xem hồ sơ học viên</Button></ContextLink>}
+         {actions(detail.data,false)}
+        </Space>
         <Descriptions bordered column={1} items={[
           {key:'next',label:'Hẹn liên hệ tiếp theo',children:displayDate(detail.data.nextContactAt)},
           { key: 'name', label: 'Họ tên', children: detail.data.fullName },

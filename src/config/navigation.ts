@@ -51,7 +51,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { id: 'staff', path: '/staff', label: 'Nhân viên', group: 'NHÂN SỰ', icon: 'staff', roles: MANAGERS,
     description: 'Tra cứu nhân viên; tạo và khóa/mở tài khoản ở mục Tài khoản.' },
   { id: 'leads', path: '/leads', label: 'Khách hàng tiềm năng', group: 'TUYỂN SINH', icon: 'leads', roles: OPERATIONS,
-    description: 'Chăm sóc Lead và chuyển đổi thành học viên.' },
+    description: 'Tư vấn và tiếp nhận khách hàng thành học viên.' },
   { id: 'students', path: '/students', label: 'Học viên', group: 'TUYỂN SINH', icon: 'students', roles: OPERATIONS,
     description: 'Quản lý hồ sơ và theo dõi lịch sử đăng ký của học viên.' },
   { id: 'programs', path: '/programs', label: 'Chương trình & trình độ', group: 'HỌC VỤ', icon: 'courses', roles: ['SUPER_ADMIN'],

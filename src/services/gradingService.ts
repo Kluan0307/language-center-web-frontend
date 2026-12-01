@@ -14,7 +14,8 @@ export interface CourseGradingDefault {courseId:number;branchId:number;templateI
 export interface GradingEvent {id:number;kind:string;actorId:number;occurredAt:string;reason:string}
 const base='/teaching/grading';
 export const gradingService={
- async workspace({classId}:{classId:number},signal?:AbortSignal){const [templates,binding,activities]=await Promise.all([api.get<GradingTemplate[]>(base+'/templates',{signal}),api.get<GradingBinding|null>(base+'/classes/'+classId+'/binding',{signal}),api.get<GradingActivity[]>(base+'/classes/'+classId+'/activities',{signal})]);return {templates:templates.data,binding:binding.data||null,activities:activities.data};},
+ async binding({classId}:{classId:number|null},signal?:AbortSignal){return classId===null?null:(await api.get<GradingBinding|null>(base+'/classes/'+classId+'/binding',{signal})).data||null;},
+ async workspace({classId}:{classId:number;revision?:number},signal?:AbortSignal){const [templates,binding,activities]=await Promise.all([api.get<GradingTemplate[]>(base+'/templates',{signal}),api.get<GradingBinding|null>(base+'/classes/'+classId+'/binding',{signal}),api.get<GradingActivity[]>(base+'/classes/'+classId+'/activities',{signal})]);return {templates:templates.data,binding:binding.data||null,activities:activities.data};},
  async assign(classId:number,templateId:string,expectedRevision:number,reason:string){return (await api.put<GradingBinding>(base+'/classes/'+classId+'/binding',{templateId,expectedRevision,reason})).data;},
  async revise(data:{code:GradingKind;expectedRevision:number;name:string;spec:GradingSpec;reason:string}){return(await api.post<GradingTemplate>(base+'/templates',data)).data;},
  async courseDefault(courseId:number,branchId:number){return(await api.get<CourseGradingDefault|null>(base+'/course-default',{params:{courseId,branchId}})).data||null;},

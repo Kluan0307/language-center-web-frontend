@@ -53,3 +53,7 @@ test('report adapters preserve branch and receipt date filters while operations 
  assert.equal(calls[1].url,'/academic/stats/overview');assert.equal(calls[1].config.params.groupByBranch,true);
  assert.equal('from' in calls[1].config.params,false);
 });
+
+test('CSV preserves numeric negative money for spreadsheet sums and protects whitespace-prefixed formulas',async()=>{const {csvText}=await compile('../src/utils/reports.ts');const csv=csvText([[-50000,' -cmd',' \t=SUM(1,2)']]);assert.ok(csv.includes('"-50000"'));assert.ok(!csv.includes('"\'-50000"'));assert.ok(csv.includes('"\' -cmd"'));assert.ok(csv.includes('"\' \t=SUM(1,2)"'));assert.equal(csv.charCodeAt(0),0xfeff);});
+
+test('operational overview only loads in its own tab and never sends UI flags to API',async()=>{const calls=[];const {loadOperationalReport}=await compile('../src/services/reportService.ts',{'../api/axiosInstance':{api:{get:async(url,config)=>{calls.push({url,config});return {data:{overall:{}}};}}}});assert.equal(await loadOperationalReport({enabled:false,revision:0,branchId:2}),undefined);assert.equal(calls.length,0);await loadOperationalReport({enabled:true,revision:1,branchId:3,allAssigned:false,groupByBranch:true});assert.equal(calls.length,1);assert.equal(calls[0].config.params.branchId,3);assert.equal('enabled' in calls[0].config.params,false);assert.equal('revision' in calls[0].config.params,false);});

@@ -1,0 +1,3 @@
+export const AGING_LABELS:Record<string,string>={NOT_DUE:'Chưa đến hạn / đến hạn hôm nay',D1_30:'Quá hạn 1–30 ngày',D31_60:'Quá hạn 31–60 ngày',D61_90:'Quá hạn 61–90 ngày',D90_PLUS:'Quá hạn trên 90 ngày'};
+export function safePercent(n:number,d:number):number|null{return d>0?Math.round(n/d*10000)/100:null;}
+export function reportDifference(now:number,before:number):string{const delta=now-before;return 'Chênh lệch '+new Intl.NumberFormat('vi-VN').format(delta)+(before>0?' · '+(delta>0?'+':'')+safePercent(delta,before)+'%':before<0?' · kỳ so sánh âm, không tính %':' · kỳ so sánh bằng 0, không tính %');}

@@ -1,3 +1,31 @@
+**Tổng quan mới:** KPI, hàng đợi gọn, biểu đồ thu ròng 6 tháng và phân bố khách hàng cho quản lý; vận hành cho staff; lịch dạy 7 ngày cho teacher. Dữ liệu thật theo scope, có lỗi/rỗng riêng. Tài liệu backend: `docs/overview/UPDATE.md`.
+
+**BC9 — Báo cáo:** chặn URL scope sai trước khi tải; mở chi tiết từ so sánh khớp bộ lọc; hướng dẫn thu gọn và chỉ tải overview ở tab Vận hành. 157 unit tests frontend đạt. Tài liệu backend: `docs/reports/BC9.md`, `docs/reports/README.md`.
+
+**BC7–BC8:** Báo cáo → So sánh chi nhánh; các bảng chi tiết có thêm nút Xuất toàn bộ CSV. Giữ bộ lọc/phạm vi, trạng thái tải/lỗi và hủy request khi đổi phạm vi. Tài liệu backend: `docs/reports/BC7-BC8.md`.
+
+**BC4–BC6 — Báo cáo:** ba tab Công nợ, Tuyển sinh, Đào tạo. Công nợ là số dư hiện tại; tuyển sinh và đào tạo có kỳ và so sánh. Chi tiết mở đúng hồ sơ/lead/học phí/lớp/chi nhánh, xuất tổng hợp hoặc chỉ trang đang xem. Tài liệu backend: `docs/reports/BC4-BC6.md`.
+
+**BC1–BC3 — Báo cáo:** mục Báo cáo → Thu tiền & tài chính có kỳ ngày/tuần/tháng/quý/năm, so sánh kỳ trước/năm trước/tự chọn, biểu đồ và sổ thu. Bộ lọc lưu trong URL; xuất tổng hợp CSV hoặc trang sổ thu hiện tại. Công nợ hiện tại/đối soát giữ trong nút riêng. Tài liệu nghiệp vụ và API: backend `docs/reports/BC1-BC3.md`, `docs/reports/BC1-METRICS.md`.
+
+**TB1–TB3:** đã có badge sidebar đếm việc cần xử lý theo role/chi nhánh, hàng đợi khớp số lượng và backend inbox cá nhân độc lập trạng thái đọc. Academic/web-admin Docker local đã cập nhật; V034 không đổi dữ liệu cũ. Chuông/trang inbox là TB4, các nguồn sự kiện còn lại là TB5. [Tài liệu](../language-center-backend/language-center-backend/docs/management-notifications/TB1-TB3.md).
+
+**UX7–UX8:** Gom việc cần duyệt/vận hành/tài chính theo role; mở thẳng bảng điểm chờ duyệt và giữ phạm vi chi nhánh từ báo cáo. [Kiểm chứng và giới hạn](../language-center-backend/language-center-backend/docs/management-ux/UX7-UX8.md).
+
+**UX4–UX6:** Khoản thu được tìm trên server, tạo lớp có bước kiểm tra và bảng điểm cũ nằm trong lựa chọn phụ. Cần Finance hỗ trợ `collectible=true`. [Chi tiết](../language-center-backend/language-center-backend/docs/management-ux/UX4-UX6.md).
+
+**UX1–UX3:** Luồng tư vấn/tiếp nhận có bước tiếp theo rõ ràng; hồ sơ học viên có lớp/công nợ và điều hướng gọn hơn; thay đổi học vụ theo mục đích, có bước kiểm tra trước khi ghi. Cần cập nhật Finance để dùng tổng hợp công nợ. [Chi tiết](../language-center-backend/language-center-backend/docs/management-ux/UX1-UX3.md).
+
+**TB6:** Chuông, badge và danh sách phục hồi khi có mạng; trang thông báo tự tải mỗi 30 giây khi đang xem. Đổi role/phân công không giữ danh sách cũ. [Nghiệm thu](../language-center-backend/language-center-backend/docs/management-notifications/TB6.md).
+
+**TB4–TB5:** Chuông ở Topbar và trang `/notifications` hỗ trợ lọc phạm vi, chưa đọc, cần xử lý; mở đúng đối tượng và giữ đường quay lại. Đọc thông báo không giảm badge công việc. [Hướng dẫn backend và migration](../language-center-backend/language-center-backend/docs/management-notifications/TB4-TB5.md).
+
+**QL6:** đạt 15 nhóm kiểm tra qua Auth/Academic/Finance/Teaching thật: tiếp nhận → đầu vào → ghi danh → thu phí → điểm danh → duyệt/công bố điểm → hoàn thành → đóng lớp. Đối chiếu SQL và báo cáo; dữ liệu nguồn không đổi, stack tạm đã dọn. VNPAY/push Internet và kiểm thử tải cần kiểm tra riêng. [Kết quả và giới hạn](../language-center-backend/language-center-backend/docs/management-ux/QL6.md).
+
+**QL4–QL5:** đã nối lớp → lịch buổi → điểm danh → bảng điểm theo quy chế, gom thao tác phụ và giữ ngữ cảnh quay lại. 139 tests, 22 UI mới + 22 UI hồi quy đạt; đọc kiểm tra 4 role/23 lượt màn hình. Web Docker local 15173 đã cập nhật; QL6 đã kiểm tra luồng API thật trên database tạm. [Hướng dẫn](../language-center-backend/language-center-backend/docs/management-ux/QL4-QL5.md).
+
+**QL1–QL3:** đã nối tiếp nhận → đầu vào/đăng ký → đúng học phí gốc → kiểm tra thu tiền → phiếu thu. Build, 134 tests và 22 kiểm tra UI đạt; web-admin Docker đã cập nhật. Chi tiết ở backend `docs/management-ux/QL1-QL3.md`.
+
 **Cloudinary CL3–CL4 (25/11/2026):** đã triển khai tải/thay/gỡ ảnh và thư viện ảnh theo quyền tại Nội dung website, có lối vào từ Khóa học/Chi nhánh/Giáo viên. Metadata được lưu trong media_assets; bảo vệ ảnh còn trong nội dung/lịch sử. 48 kiểm thử backend, 19 UI/Cloudinary, 9 API và hồi quy đạt. Schema hiện có 88 bảng. [Cách dùng và bàn giao](../language-center-backend/language-center-backend/docs/docker/cloudinary-cl3-cl4.md).
 
 **Docker DCK6 (25/11/2026):** hoàn tất bộ lệnh vận hành, backup/restore DB + tài liệu, thử cập nhật/rollback hai image web và restart toàn stack. 9 container healthy; Docker hiện có 419 tài khoản, 400 học viên, 20 khóa, 40 lớp. Kiểm tra đạt: 13 backup/restore, 8 lifecycle, 23 chức năng/phân quyền và 38 HTTP/web. [Lệnh vận hành](../language-center-backend/language-center-backend/docs/docker/dck6-handoff.md).

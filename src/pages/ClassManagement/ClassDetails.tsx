@@ -1,3 +1,8 @@
+import TableActions from '../../components/Common/TableActions';
+import {contextualHref} from '../../utils/contextNavigation';
+import {useLocation} from 'react-router-dom';
+import {ClassNextSteps} from '../../components/Common/ClassNextSteps';
+import {classHref} from '../../utils/teachingJourney';
 import ClassWorkspaceTabs from './ClassWorkspaceTabs';
 import {ContextLink} from '../../components/Common/ContextLink';
 import ClassClosurePanel from "../../components/Common/Evaluation/ClassClosurePanel";
@@ -33,7 +38,8 @@ export default function ClassDetails({
   onClose: () => void;
   onEdit?: (value: ClassDto) => void;
 }) {
-  const { user } = useAuth();
+  const { user } = useAuth();const location=useLocation();
+  const origin=location.pathname+location.search;
   const detail = useRemoteResource(classService.detail, { id });
   const students = useRemoteResource(classService.students, { id });
   const c = detail.data?.schoolClass;
@@ -52,29 +58,18 @@ export default function ClassDetails({
           <Space wrap size={12} style={{ marginBottom: 20 }}>
             <Tag color="blue">{PROGRESS[c.status]}</Tag>
             {c.full && <Tag color="orange">Đủ chỗ</Tag>}
-            {onEdit && <Button onClick={() => onEdit(c)}>Chỉnh sửa lớp</Button>}
-            <ContextLink
-              to={`${teacher ? "/my-schedule" : "/schedule"}?classId=${c.id}`}
-            >
-              <Button>{teacher ? "Xem lịch dạy" : "Mở lịch của lớp"}</Button>
+
+            <ContextLink to={classHref(teacher?"/my-schedule":"/schedule",c)}>
+              <Button type="primary">Chọn buổi điểm danh</Button>
             </ContextLink>
-            <ContextLink to={"/attendance?classId=" + c.id}>
-              <Button>Điểm danh</Button>
-            </ContextLink>
-            {user?.role !== "STAFF" && (
-              <>
-                <ContextLink to={"/exams?classId=" + c.id}>
-                  <Button>Bài kiểm tra</Button>
-                </ContextLink>
-                <ContextLink to={"/grades?classId=" + c.id}>
-                  <Button>Bảng điểm</Button>
-                </ContextLink>
-              </>
-            )}
-            <ContextLink to={"/documents?classId="+c.id}>
-              <Button>Tài liệu</Button>
-            </ContextLink>
+            {user?.role!=="STAFF"&&<ContextLink to={classHref('/grades',c)}><Button>Bảng điểm</Button></ContextLink>}
+            <TableActions label="Thao tác khác của lớp" items={[
+              ...(onEdit?[{key:'edit',label:'Chỉnh sửa lớp',onClick:()=>onEdit(c)}]:[]),
+              ...(user?.role!=='STAFF'?[{key:'exams',label:'Bài kiểm tra',to:contextualHref(classHref('/exams',c),origin)}]:[]),
+              {key:'documents',label:'Tài liệu lớp',to:contextualHref(classHref('/documents',c),origin)},
+            ]}/>
           </Space>
+          {detail.data&&<ClassNextSteps detail={detail.data}/>}
           <ClassWorkspaceTabs manager={user?.role==='ADMIN'||user?.role==='SUPER_ADMIN'}
             items={[
               {

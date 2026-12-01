@@ -310,8 +310,9 @@ export default function ClassManagement() {
           editing={formState.editing}
           defaultBranchId={query.branchId ?? user?.branchId ?? undefined}
           onClose={() => setFormState(null)}
-          onSaved={() => {
+          onSaved={(saved) => {
             setFormState(null);
+            setDetailId(saved.id);
             list.reload();
             message.success("Đã lưu lớp học.");
           }}

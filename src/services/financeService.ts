@@ -2,6 +2,7 @@ import { api } from '../api/axiosInstance';
 import type { PageResponse } from '../types/api';
 import type { TuitionDto, TuitionQuery, TuitionAdjustment, PaymentDto, PaymentQuery, PaymentRequest } from '../types/finance';
 export const tuitionService = {
+ async studentSummary(params:{studentId:number;branchId:number},signal?:AbortSignal){return(await api.get<{studentId:number;branchId:number;activeBills:number;unpaidBills:number;overdueBills:number;currency:string;outstanding:number|null;credit:number|null;complete:boolean;observedAt:string}>('/finance/tuitions/student-summary',{params,signal})).data;},
  async history({id}:{id:number|null},signal?:AbortSignal):Promise<import('../types/financeLedger').FinanceHistory|null>{return id===null?null:(await api.get('/finance/tuitions/'+id+'/history',{signal})).data;},
  async reconciliation(params:{page:number;size:number;branchId?:number;allAssigned?:boolean},signal?:AbortSignal){return(await api.get<PageResponse<import('../types/financeLedger').Reconciliation>>('/finance/stats/reconciliation',{params,signal})).data;},
  async list(params: TuitionQuery, signal?: AbortSignal) { return (await api.get<PageResponse<TuitionDto>>('/finance/tuitions', { params, signal })).data; },

@@ -44,8 +44,8 @@ export default function LeadForm({ editing, defaultBranchId, onClose, onSaved }:
     } catch (e) { applyFormErrors(form, e); setError(getErrorMessage(e)); }
     finally { setBusy(false); }
   }
-  return <Modal open title={editing ? 'Chỉnh sửa Lead' : 'Thêm khách hàng tiềm năng'} width={720}
-    okText="Lưu Lead" cancelText="Hủy" confirmLoading={busy} okButtonProps={{ disabled: !branchId }}
+  return <Modal open title={editing ? 'Chỉnh sửa khách hàng' : 'Thêm khách hàng tiềm năng'} width={720}
+    okText="Lưu khách hàng" cancelText="Hủy" confirmLoading={busy} okButtonProps={{ disabled: !branchId }}
     onOk={() => form.submit()} onCancel={guard.cancel} closable={!busy} maskClosable={!busy} cancelButtonProps={{ disabled: busy }}>
     <Form<LeadRequest> form={form} layout="vertical" initialValues={initial} onFinish={save} disabled={busy}
       onValuesChange={(changed) => { guard.changed();if ('branchId' in changed) form.setFieldsValue({ interestedCourseId: undefined,preferredClassId:undefined }); }}>

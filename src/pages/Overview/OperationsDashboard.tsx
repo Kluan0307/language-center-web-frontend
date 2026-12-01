@@ -1,61 +1,6 @@
-import { useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Button, Card, Switch, Typography } from 'antd';
-import { ManagementLayout, Filters } from '../../components/Layout/ManagementLayout';
-import { BranchFilter, LoadError } from '../../components/Common/Academic';
-import { Metric } from '../../components/Common/Reports';
-import { MetricGrid, QuickGrid } from '../../components/Common/Reports/Reports.styles';
-import { PendingPaymentBanner } from '../../components/Common/Finance';
-import { ContextLink } from '../../components/Common/ContextLink';
-import { useAuth } from '../../hooks/useAuth';
-import { useBranches } from '../../hooks/useBranches';
-import { useRemoteResource } from '../../hooks/useRemoteResource';
-import { reportService } from '../../services/reportService';
-import { getNavigation, getItemLabel } from '../../config/navigation';
-import { businessDate } from '../../utils/academic';
-import { monthStart } from '../../utils/reports';
-import { positiveId } from '../../utils/admissions';
-import { scopeLabel, effectiveBranch } from '../../utils/managementScope';
-import { queueHref } from '../../utils/dashboard';
-import WorkQueue from './WorkQueue';
-import TodaySessions from './TodaySessions';
-function FinanceSummary({ branchId, revision, allAssigned }: {
-    branchId?: number;
-    revision: number;
-    allAssigned: boolean;
-}) {
-    const today = businessDate();
-    const report = useRemoteResource(asyncRevenue, { branchId, from: monthStart(today), to: today, revision, allAssigned });
-    return <><LoadError error={report.error} reload={report.reload}/><MetricGrid>
-  <Metric title="Thu ròng tháng này (VND)" value={report.data?.collected} loading={report.loading} description="Thu gốc trừ đảo phiếu và hoàn tiền phát sinh trong tháng."/>
-  <Metric title="Công nợ hiện tại (VND)" value={report.data?.outstanding} loading={report.loading} description="Số còn phải thu của học phí chưa hủy, không giới hạn tháng."/>
- </MetricGrid></>;
-}
-async function asyncRevenue({ branchId, from, to, allAssigned }: {
-    branchId?: number;
-    from: string;
-    to: string;
-    revision: number;
-    allAssigned: boolean;
-}, signal?: AbortSignal) { return reportService.revenue({ branchId, from, to, allAssigned }, signal); }
-export default function OperationsDashboard() {
-    const { user } = useAuth(), branches = useBranches(), navigate = useNavigate();
-    const [params, setParams] = useSearchParams();
-    const [revision, setRevision] = useState(0);
-    const manager = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
-    const allAssigned = user?.role === 'ADMIN' && params.get('allAssigned') === 'true';
-    const branchId = allAssigned ? undefined : effectiveBranch(user, positiveId(params.get('branchId')));
-    const scope = { branchId, allAssigned };
-    const stats = useRemoteResource(reportService.academic, { ...scope, groupByBranch: false, revision });
-    const v = stats.data?.overall;
-    const label = scopeLabel(user, branches.data, branchId, allAssigned);
-    const update = (id?: number, assigned = false) => setParams(p => { const n = new URLSearchParams(p); if (id)
-        n.set('branchId', String(id));
-    else
-        n.delete('branchId'); if (assigned)
-        n.set('allAssigned', 'true');
-    else
-        n.delete('allAssigned'); return n; });
-    const quick = user ? getNavigation(user.role).filter(n => ['students', 'classes', 'enrollment', 'payments', 'support', 'reports'].includes(n.id)) : [];
-    return <ManagementLayout title="Tổng quan" description={'Xin chào ' + (user?.fullName || user?.username || '') + '. Hoạt động và công việc cần xử lý hôm nay.'} scopeLabel={label} actions={<Button onClick={() => { stats.reload(); setRevision(v => v + 1); }}>Cập nhật</Button>}><PendingPaymentBanner onResume={() => navigate('/payments')}/><Filters><BranchFilter branches={branches.data} loading={branches.loading} value={branchId} onChange={id => update(id)}/>{user?.role === 'ADMIN' && <Switch checked={allAssigned} onChange={v => update(undefined, v)} checkedChildren="Tất cả chi nhánh được giao" unCheckedChildren="Chi nhánh đang làm việc"/>}<Typography.Text>{label}</Typography.Text></Filters><LoadError error={branches.error} reload={branches.reload}/><LoadError error={stats.error} reload={stats.reload}/><MetricGrid><Metric title="Học viên đang học" value={v?.studentsByStatus.STUDYING} loading={stats.loading}/><Metric title="Học viên mới tháng này" value={v?.newStudentsThisMonth} loading={stats.loading}/><Metric title="Lớp đang diễn ra" value={v?.classesByStatus.ONGOING} loading={stats.loading}/><Metric title="Lấp đầy lớp chưa kết thúc" value={v?.classOccupancyRate} suffix="%" loading={stats.loading}/></MetricGrid>{manager && <FinanceSummary branchId={branchId} revision={revision} allAssigned={allAssigned}/>}<WorkQueue key={String(branchId) + ':' + String(allAssigned) + ':' + String(user?.branchId)} scope={scope} revision={revision}/><TodaySessions key={String(branchId) + ':' + String(allAssigned) + ':' + String(user?.branchId)} scope={scope} revision={revision}/><Card title="Truy cập nhanh"><QuickGrid>{quick.map(n => <ContextLink key={n.id} to={queueHref(n.path, n.id === 'reports' ? scope : { branchId })}>{getItemLabel(n, user!.role)}</ContextLink>)}</QuickGrid></Card>{manager && <ContextLink to={queueHref('/reports', scope)}>Xem báo cáo chi tiết</ContextLink>}</ManagementLayout>;
-}
+import {useState} from 'react';import {useSearchParams,useNavigate} from 'react-router-dom';import {Button,Card,Result,Space,Switch,Typography} from 'antd';import {Users,UserPlus,BookOpen,Gauge} from 'lucide-react';import {ManagementLayout,Filters} from '../../components/Layout/ManagementLayout';import {BranchFilter,LoadError} from '../../components/Common/Academic';import {QuickGrid} from '../../components/Common/Reports/Reports.styles';import {PendingPaymentBanner} from '../../components/Common/Finance';import {ContextLink} from '../../components/Common/ContextLink';import {useAuth} from '../../hooks/useAuth';import {useBranches} from '../../hooks/useBranches';import {useRemoteResource} from '../../hooks/useRemoteResource';import {reportService} from '../../services/reportService';import {getNavigation,getItemLabel} from '../../config/navigation';import {scopeLabel,effectiveBranch} from '../../utils/managementScope';import {positiveId} from '../../utils/admissions';import {queueHref} from '../../utils/dashboard';import {reportScopeError} from '../../utils/reportNavigation';import WorkQueue from './WorkQueue';import TodaySessions from './TodaySessions';import DashboardMetric from './DashboardMetric';import FinanceOverview from './FinanceOverview';import {DistributionChart} from './DashboardCharts';import {DashboardStack,OverviewColumns,SummaryGrid} from './Dashboard.styles';
+export default function OperationsDashboard(){const {user}=useAuth();const [p,set]=useSearchParams();const issue=reportScopeError(user,p);return issue?<ManagementLayout title="Tổng quan" description="Kiểm tra phạm vi trước khi tải dữ liệu."><Result status="warning" title="Chưa thể mở phạm vi tổng quan" subTitle={issue.replace('Báo cáo','Tổng quan')} extra={<Button onClick={()=>set(old=>{const n=new URLSearchParams(old);n.delete('branchId');n.delete('allAssigned');return n;})}>Về phạm vi đang làm việc</Button>}/></ManagementLayout>:<OverviewWorkspace/>;}
+function OverviewWorkspace(){const {user}=useAuth(),branches=useBranches(),navigate=useNavigate();const [params,setParams]=useSearchParams(),[revision,setRevision]=useState(0);const manager=user?.role==='SUPER_ADMIN'||user?.role==='ADMIN',allAssigned=user?.role==='ADMIN'&&params.get('allAssigned')==='true';const branchId=allAssigned?undefined:effectiveBranch(user,positiveId(params.get('branchId')))??(user?.role==='SUPER_ADMIN'?undefined:user?.branchId??undefined),scope={branchId,allAssigned};const stats=useRemoteResource(reportService.academic,{...scope,groupByBranch:false,revision}),v=stats.data?.overall,label=scopeLabel(user,branches.data,branchId,allAssigned);const activeCount=v?Object.entries(v.classesByStatus).filter(([key])=>key!=='FINISHED').reduce((sum,[,n])=>sum+n,0):undefined;const update=(id?:number,assigned=false)=>setParams(p=>{const n=new URLSearchParams(p);if(id)n.set('branchId',String(id));else n.delete('branchId');if(assigned)n.set('allAssigned','true');else n.delete('allAssigned');return n;});const quick=user?getNavigation(user.role).filter(n=>['students','classes','enrollment','payments','support','reports'].includes(n.id)):[];const operationsScope=allAssigned?{branchId:user?.branchId??undefined}:{branchId};
+return <ManagementLayout title="Tổng quan" description={'Xin chào '+(user?.fullName||user?.username||'')+'. Theo dõi hoạt động và chọn việc cần xử lý.'} scopeLabel={label} actions={<Button onClick={()=>{stats.reload();setRevision(v=>v+1);}}>Cập nhật</Button>}><DashboardStack><PendingPaymentBanner onResume={()=>navigate('/payments')}/><Filters><BranchFilter branches={branches.data} loading={branches.loading} value={branchId} onChange={id=>update(id)}/>{user?.role==='ADMIN'&&<Switch checked={allAssigned} onChange={v=>update(undefined,v)} checkedChildren="Tất cả chi nhánh được giao" unCheckedChildren="Chi nhánh đang làm việc"/>}<Typography.Text type="secondary">{label}</Typography.Text></Filters><LoadError error={branches.error} reload={branches.reload}/><LoadError error={stats.error} reload={stats.reload}/><SummaryGrid><DashboardMetric title="Học viên đang học" value={v?.studentsByStatus.STUDYING} loading={stats.loading} icon={<Users size={18}/>}/><DashboardMetric title="Học viên mới tháng này" value={v?.newStudentsThisMonth} loading={stats.loading} icon={<UserPlus size={18}/>} color="#0d9488" description="Hồ sơ mới đăng ký trong tháng"/><DashboardMetric title="Lớp đang diễn ra" value={v?.classesByStatus.ONGOING} loading={stats.loading} icon={<BookOpen size={18}/>} color="#7c3aed"/><DashboardMetric title="Lấp đầy lớp chưa kết thúc" value={activeCount?v?.classOccupancyRate:undefined} suffix="%" loading={stats.loading} icon={<Gauge size={18}/>} color="#d97706" description={activeCount===0?'Chưa có lớp để tính tỷ lệ':'Theo sĩ số và sức chứa lớp hiện tại'}/></SummaryGrid>
+<WorkQueue key={String(branchId)+':'+allAssigned+':'+user?.branchId} scope={scope} revision={revision}/>{manager?<OverviewColumns><FinanceOverview scope={scope} revision={revision}/><Card title="Khách hàng theo trạng thái" extra={<ContextLink to={queueHref('/leads',scope)}>Mở khách hàng</ContextLink>}><DistributionChart label="Phân bố khách hàng hiện tại" values={v?.leadsByStatus} labels={{NEW:'Mới',CONTACTED:'Đã liên hệ',CONSULTING:'Đang tư vấn',CONVERTED:'Đã chuyển đổi',LOST:'Đã mất'}} colors={{NEW:'#2563eb',CONTACTED:'#38bdf8',CONSULTING:'#8b5cf6',CONVERTED:'#14b8a6',LOST:'#cbd5e1'}}/></Card></OverviewColumns>:<OverviewColumns><Card title="Khách hàng theo trạng thái" extra={<ContextLink to={queueHref('/leads',scope)}>Mở khách hàng</ContextLink>}><DistributionChart label="Phân bố khách hàng hiện tại" values={v?.leadsByStatus} labels={{NEW:'Mới',CONTACTED:'Đã liên hệ',CONSULTING:'Đang tư vấn',CONVERTED:'Đã chuyển đổi',LOST:'Đã mất'}} colors={{NEW:'#2563eb',CONTACTED:'#38bdf8',CONSULTING:'#8b5cf6',CONVERTED:'#14b8a6',LOST:'#cbd5e1'}}/></Card><Card title="Học viên theo trạng thái"><DistributionChart label="Phân bố học viên hiện tại" values={v?.studentsByStatus} labels={{STUDYING:'Đang học',PAUSED:'Tạm dừng',GRADUATED:'Đã tốt nghiệp'}} colors={{STUDYING:'#2563eb',PAUSED:'#f59e0b',GRADUATED:'#14b8a6'}}/></Card></OverviewColumns>}
+<TodaySessions key={String(branchId)+':'+allAssigned+':'+user?.branchId} scope={scope} revision={revision}/><Card title="Truy cập nhanh">{allAssigned&&<Typography.Paragraph type="secondary">Các trang nghiệp vụ bên dưới mở theo chi nhánh đang làm việc; báo cáo giữ phạm vi tổng hợp.</Typography.Paragraph>}<QuickGrid>{quick.map(n=><ContextLink key={n.id} to={queueHref(n.path,n.id==='reports'?scope:operationsScope)}>{getItemLabel(n,user!.role)}</ContextLink>)}</QuickGrid></Card>{manager&&<Space><ContextLink to={queueHref('/reports',scope)}>Xem báo cáo chi tiết</ContextLink></Space>}</DashboardStack></ManagementLayout>;}

@@ -15,7 +15,10 @@ api.interceptors.request.use((config) => {
   if(branch && !config.headers['X-Branch-Id'])config.headers['X-Branch-Id']=String(branch);
   return config;
 });
-api.interceptors.response.use((response) => response, (error) => {
+api.interceptors.response.use((response) => {
+  const method=response.config.method?.toUpperCase();if(method&&!['GET','HEAD','OPTIONS'].includes(method)&&!response.config.url?.includes('/management/notifications'))window.dispatchEvent(new Event('lc:work-changed'));
+  return response;
+}, (error) => {
   const token = getSessionToken();
   // An old request must not log out a newer login. Invalid login credentials do not expire a session.
   if (error.response?.status === 401 && error.config?.url !== '/auth/login'

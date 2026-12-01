@@ -70,7 +70,7 @@ async function loadTsx(relativePath, mocks) {
     ((id) => Object.hasOwn(mocks, id) ? mocks[id] : require(id), module, module.exports);
   return module.exports;
 }
-const styleTags = { DesktopSlot: 'div', MobileBar: 'div', SidebarContainer: 'aside', SidebarTop: 'div', Header: 'header',
+const styleTags = { Brand:'a', DesktopSlot: 'div', MobileBar: 'div', SidebarContainer: 'aside', SidebarTop: 'div', Header: 'header',
   AvatarWrapper: 'div', InfoWrapper: 'div', UserName: 'p', UserRole: 'p', Menu: 'nav',
   MenuGroup: 'section', GroupLabel: 'p', SidebarBottom: 'footer', FooterMenu: 'nav', FooterItem: 'button', LogoutButton: 'button' };
 const sidebarStyles = Object.fromEntries(Object.entries(styleTags).map(([key, tag]) => [
@@ -87,14 +87,18 @@ for (const role of ROLES) {
       '../../../assets/images/avatar-default.png': { default: 'avatar.png' },
       './Sidebar.styles': sidebarStyles,
       './BranchSwitcher': {__esModule:true,default:()=>null},
+      '../../Common/WorkBadge':{__esModule:true,default:()=>null},
+      '../../../context/ManagementWorkProvider':{useManagementWork:()=>({data:undefined,scope:{}})},
+      '../../../utils/managementWork':{workHref:()=>undefined},
+      './Topbar': {__esModule:true,default:()=>null},
     });
     const html = renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/dashboard'] },
       React.createElement(Sidebar)));
-    const links = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-    assert.deepEqual(links.sort(), [...getNavigation(role).map((item) => item.path), ...(role === 'SUPER_ADMIN' || role === 'ADMIN' ? ['/website-content'] : []), '/company', '/help', '/settings'].sort());
-    assert.ok(html.includes(navigation.ROLE_LABELS[role]));
+    const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(links.sort(), [...getNavigation(role).map((item) => item.path), '/dashboard'].sort());
+    assert.ok(html.includes('LANGUAGE CENTER'));
     assert.ok(html.includes('aria-current="page"'));
-    assert.ok(html.includes(role === 'SUPER_ADMIN' ? 'Phạm vi: toàn hệ thống' : 'Chi nhánh #11'));
+    assert.ok(html.includes('Mở menu tiện ích'));
   });
 }
 test('route guard: signed out, loading, forbidden, allowed and unknown role', async () => {

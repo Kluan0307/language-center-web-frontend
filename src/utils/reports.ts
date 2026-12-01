@@ -5,7 +5,7 @@ export function monthStart(today:string){return today.slice(0,7)+'-01';}
 export function orderedMonths(rows:RevenueGroup[]){return rows.map(r=>{const [year,month]=r.key.split('-');return {...r,key:year+'-'+month.padStart(2,'0')};}).sort((a,b)=>a.key.localeCompare(b.key));}
 export function csvText(rows:(string|number|null|undefined)[][]){
  return '\uFEFF'+rows.map(row=>row.map(value=>{
-  let cell=String(value??'');if(/^[=+\-@\t\r]/.test(cell))cell="'"+cell;
+  let cell=String(value??'');if(typeof value!=='number'&&/^[\s\u0000-\u001f]*[=+\-@]/.test(cell))cell="'"+cell;
   return '"'+cell.replaceAll('"','""')+'"';
  }).join(',')).join('\r\n');
 }
