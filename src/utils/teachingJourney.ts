@@ -1,8 +1,13 @@
 import type {ClassSession} from '../types/session';
 export type GradeView='schemes'|'grades'|'final'|'evaluation';
 export function gradeView(requested:string|null,examId:number|null,hasBinding:boolean):GradeView{
+  if(hasBinding){
+    if(requested==='final')return 'final';
+    if(examId&&(requested===null||requested==='grades'))return 'grades';
+    return 'schemes';
+  }
   if(requested&&['schemes','grades','final','evaluation'].includes(requested))return requested as GradeView;
-  return examId?'grades':hasBinding?'schemes':'grades';
+  return examId?'grades':'schemes';
 }
 export function classHref(page:string,c:{id:number;branchId:number},date?:string){
   const params=new URLSearchParams({classId:String(c.id),branchId:String(c.branchId)});

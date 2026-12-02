@@ -32,7 +32,7 @@ export default function RevenuePanel({allAssigned=false,branchId,branches,scope,
   [],['Chi nhánh','Thu ròng (VND)'],...r.byBranch.map(g=>[branchName(g.key),g.amount]),
  ]);}
  return <Space orientation="vertical" size={20} style={{width:'100%'}}>
-  <Space wrap><ContextLink to={reportDestination('overdue',{branchId,allAssigned})!}>Kiểm tra khoản quá hạn</ContextLink><ContextLink to={reportDestination('review',{branchId,allAssigned})!}>Kiểm tra giao dịch cần đối soát</ContextLink>{reportDestination('payments',{branchId,allAssigned})&&<ContextLink to={reportDestination('payments',{branchId,allAssigned})!}>Tra cứu phiếu thu</ContextLink>}</Space>
+  <Space wrap><ContextLink to={reportDestination('overdue',{branchId,allAssigned})!}>Kiểm tra khoản quá hạn</ContextLink>{reportDestination('payments',{branchId,allAssigned})&&<ContextLink to={reportDestination('payments',{branchId,allAssigned})!}>Tra cứu phiếu thu</ContextLink>}</Space>
   <Typography.Paragraph type="secondary">Các hàng đợi quá hạn/đối soát phản ánh công việc hiện tại. Tra cứu phiếu thu mở danh sách đầy đủ trong phạm vi đã chọn; không áp dụng ngầm khoảng ngày của báo cáo.</Typography.Paragraph>
   <Space wrap><DatePicker aria-label="Thu từ ngày" placeholder="Từ ngày thu" format="DD/MM/YYYY" needConfirm={false} value={from?dayjs(from):null} onChange={d=>onRange(d?.format('YYYY-MM-DD'),to)}/>
    <DatePicker aria-label="Thu đến ngày" placeholder="Đến hết ngày" format="DD/MM/YYYY" needConfirm={false} value={to?dayjs(to):null} onChange={d=>onRange(from,d?.format('YYYY-MM-DD'))}/>

@@ -27,7 +27,7 @@ export function ReceiptDetails({ receipt }: {
     return <><Descriptions bordered column={1} items={[
             { key: 'receipt', label: 'Số phiếu', children: receipt.receiptNo || '#' + receipt.id },
             { key: 'tuition', label: 'Khoản học phí', children: <ContextLink to={'/tuition?tuitionId=' + receipt.tuitionId}>#{receipt.tuitionId} · Xem học phí</ContextLink> },
-            { key: 'source', label: 'Nguồn thu', children: receipt.source === 'ONLINE' && receipt.onlineOrderId ? <ContextLink to={'/online-payments?orderId=' + receipt.onlineOrderId + '&branchId=' + receipt.branchId}>VNPAY online</ContextLink> : receipt.source === 'DIRECT' ? 'Thu trực tiếp' : 'Xem giao dịch liên quan để xác minh' },
+            { key: 'source', label: 'Nguồn thu', children: receipt.source === 'ONLINE' && receipt.onlineOrderId ? <ContextLink to={'/online-payments?orderId=' + receipt.onlineOrderId + '&branchId=' + receipt.branchId}>Giao dịch thử nghiệm</ContextLink> : receipt.source === 'DIRECT' ? 'Thu trực tiếp' : 'Xem giao dịch liên quan để xác minh' },
             { key: 'amount', label: 'Số tiền', children: <strong>{money(receipt.amount)}</strong> },
             { key: 'method', label: 'Phương thức', children: METHOD_LABELS[receipt.paymentMethod] },
             { key: 'voided', label: 'Đã đảo', children: money(receipt.voidedAmount) }, { key: 'refunded', label: 'Đã hoàn', children: money(receipt.refundedAmount) }, { key: 'remaining', label: 'Còn hiệu lực', children: money(receipt.availableAmount) },

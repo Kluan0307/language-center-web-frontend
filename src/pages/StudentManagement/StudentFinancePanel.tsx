@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Table, Tabs, Typography } from 'antd';
 import { useRemoteResource } from '../../hooks/useRemoteResource';
 import { tuitionService, paymentService } from '../../services/financeService';
-import { RelatedOnlineOrders } from '../../components/Common/Finance/RelatedOnlineOrders';
 import { ContextLink } from '../../components/Common/ContextLink';
 import { LoadError } from '../../components/Common/Academic';
 import { TuitionTag } from '../../components/Common/Finance';
@@ -19,4 +18,4 @@ function Receipts({ studentId, branchId }: {
 export default function StudentFinancePanel(props: {
     studentId: number;
     branchId: number;
-}) { const [tab, setTab] = useState('tuition'); return <><Typography.Paragraph type="secondary">Theo dõi học phí, các lần thanh toán và phiếu thu của học viên trong chi nhánh này.</Typography.Paragraph><Tabs activeKey={tab} onChange={setTab} items={[{ key: 'tuition', label: 'Học phí & công nợ', children: tab === 'tuition' ? <Tuitions {...props}/> : null }, { key: 'orders', label: 'Giao dịch online', children: tab === 'orders' ? <RelatedOnlineOrders {...props}/> : null }, { key: 'receipts', label: 'Phiếu thu', children: tab === 'receipts' ? <Receipts {...props}/> : null }]}/></>; }
+}) { const [tab, setTab] = useState('tuition'); return <><Typography.Paragraph type="secondary">Theo dõi học phí, công nợ và phiếu thu của học viên trong chi nhánh này.</Typography.Paragraph><Tabs activeKey={tab} onChange={setTab} items={[{ key: 'tuition', label: 'Học phí & công nợ', children: tab === 'tuition' ? <Tuitions {...props}/> : null }, { key: 'receipts', label: 'Phiếu thu', children: tab === 'receipts' ? <Receipts {...props}/> : null }]}/></>; }

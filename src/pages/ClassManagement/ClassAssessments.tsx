@@ -22,6 +22,7 @@ export default function ClassAssessments({id,branchId,teacher}:{
 }) {
   const exams=useRemoteResource(loadExams,{classId:id});
   const activities=useRemoteResource(gradingService.activities,{classId:id});
+  const binding=useRemoteResource(gradingService.binding,{classId:id});
   const agenda=useRemoteResource(loadAgenda,{classId:id});
   const sessions=new Map((agenda.data??[]).map(session=>[session.id,session]));
   const rows=[
@@ -33,8 +34,9 @@ export default function ClassAssessments({id,branchId,teacher}:{
   const schedule=teacher?'/my-schedule':'/schedule';
   return <>
     <Space wrap style={{marginBottom:12}}>
-      <ContextLink to={classHref('/exams',classRef)}><Button>Quản lý bài kiểm tra</Button></ContextLink>
-      <ContextLink to={classHref('/grades',classRef)}><Button>Bảng điểm và đánh giá</Button></ContextLink>
+      <ContextLink to={classHref('/grades',classRef)}><Button type="primary">Mở bảng điểm</Button></ContextLink>
+      {!binding.loading&&!binding.error&&!binding.data&&
+        <ContextLink to={classHref('/exams',classRef)}><Button>Bài kiểm tra của lớp</Button></ContextLink>}
     </Space>
     <LoadError error={exams.error} reload={exams.reload}/>
     <LoadError error={activities.error} reload={activities.reload}/>
@@ -42,7 +44,9 @@ export default function ClassAssessments({id,branchId,teacher}:{
     <Table rowKey="key" size="small" loading={exams.loading||activities.loading} dataSource={rows}
       pagination={{pageSize:8,showSizeChanger:false}} locale={{emptyText:'Lớp chưa có bài kiểm tra hoặc bài đánh giá'}}
       columns={[
-        {title:'Bài kiểm tra / đánh giá',dataIndex:'name'},
+        {title:'Bài kiểm tra / đánh giá',render:(_,row)=>row.key.startsWith('exam-')&&binding.data
+          ? <ContextLink to={classHref('/grades',classRef)+'&view=grades&examId='+row.id}>{row.name}</ContextLink>
+          : row.name},
         {title:'Loại',dataIndex:'kind'},
         {title:'Buổi học',render:(_,row)=>{
           if(!row.classSessionId)return displayDate(row.date,false);

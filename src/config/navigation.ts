@@ -25,6 +25,7 @@ export interface NavigationItem {
   description: string;
   roleLabels?: Partial<Record<Role, string>>;
   roleDescriptions?: Partial<Record<Role, string>>;
+  hiddenFromSidebar?: boolean;
 }
 
 // Shared by sidebar and route guards. Backend still enforces object and branch permissions.
@@ -78,15 +79,15 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { id: 'attendance', path: '/attendance', label: 'Điểm danh', group: 'HỌC VỤ', icon: 'attendance', roles: ROLES,
     description: 'Điểm danh theo ngày, xem lịch sử và tổng hợp chuyên cần.',
     roleDescriptions: { TEACHER: 'Chỉ điểm danh và xem chuyên cần các lớp được phân công.' } },
-  { id: 'exams', path: '/exams', label: 'Bài kiểm tra', group: 'GIẢNG DẠY', icon: 'exams', roles: TEACHING,
+  { id: 'exams', path: '/exams', label: 'Bài kiểm tra', group: 'GIẢNG DẠY', icon: 'exams', roles: TEACHING, hiddenFromSidebar:true,
     description: 'Quản lý bài kiểm tra, thang điểm và trọng số.',
     roleDescriptions: { TEACHER: 'Tạo và quản lý bài kiểm tra cho lớp của bạn.' } },
   { id: 'grades', path: '/grades', label: 'Bảng điểm & đánh giá', group: 'GIẢNG DẠY', icon: 'grades', roles: TEACHING,
     description: 'Xem điểm, lịch sử sửa điểm và đánh giá tổng hợp của lớp.',
     roleLabels: { TEACHER: 'Bảng điểm' },
-    roleDescriptions: { TEACHER: 'Nhập, cập nhật và xem lịch sử điểm lớp mình; không truy cập báo cáo đánh giá tổng hợp.',
-      ADMIN: 'Xem điểm, đánh giá lớp và sửa điểm đã có kèm lý do.',
-      SUPER_ADMIN: 'Xem điểm, đánh giá lớp và sửa điểm đã có kèm lý do.' } },
+    roleDescriptions: { TEACHER: 'Tạo bài theo buổi học, nhập kết quả và gửi duyệt cho lớp được phân công.',
+      ADMIN: 'Áp dụng quy chế, kiểm tra, duyệt và công bố kết quả của lớp.',
+      SUPER_ADMIN: 'Quản lý mẫu quy chế và duyệt, công bố kết quả của lớp.' } },
   { id: 'support', path: '/support-requests', label: 'Hỗ trợ học viên', group: 'QUẢN LÝ', icon: 'students', roles: OPERATIONS, description: 'Xử lý yêu cầu, phản hồi học viên và ghi chú nội bộ theo chi nhánh.' },
   { id: 'documents', path: '/documents', label: 'Tài liệu', group: 'GIẢNG DẠY', icon: 'documents', roles: ROLES,
     description: 'Đăng, duyệt và tải tài liệu trong phạm vi được phép.',
@@ -100,7 +101,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
       SUPER_ADMIN: 'Theo dõi và điều chỉnh học phí kèm lý do.' } },
   { id: 'payments', path: '/payments', label: 'Phiếu thu', group: 'TÀI CHÍNH', icon: 'payments', roles: OPERATIONS,
     description: 'Thu tiền mặt/chuyển khoản, xem biên nhận; không sửa hoặc xóa phiếu thu.' },
-  { id: 'online', path: '/online-payments', label: 'Thanh toán trực tuyến', group: 'TÀI CHÍNH', icon: 'payments', roles: OPERATIONS, description: 'Theo dõi đơn VNPAY sandbox và đối soát giao dịch đúng chi nhánh.' },
+  { id: 'online', path: '/online-payments', label: 'Lịch sử giao dịch thử nghiệm', group: 'TÀI CHÍNH', icon: 'payments', roles: OPERATIONS, hiddenFromSidebar:true, description: 'Tra cứu đơn VNPAY thử nghiệm đã lưu.' },
   { id: 'reports', path: '/reports', label: 'Báo cáo', group: 'BÁO CÁO', icon: 'reports', roles: MANAGERS,
     description: 'Xem doanh thu, công nợ và thống kê vận hành.',
     roleDescriptions: { ADMIN: 'Báo cáo trong chi nhánh của bạn.',
@@ -119,6 +120,7 @@ export function getNavigation(role: Role | null | undefined): NavigationItem[] {
 export function getNavigationGroups(role: Role) {
   const groups: { label: string; items: NavigationItem[] }[] = [];
   for (const item of getNavigation(role)) {
+    if (item.hiddenFromSidebar) continue;
     const label = role === 'TEACHER' && item.id === 'attendance' ? 'GIẢNG DẠY' : item.group;
     let group = groups.find((entry) => entry.label === label);
     if (!group) { group = { label, items: [] }; groups.push(group); }

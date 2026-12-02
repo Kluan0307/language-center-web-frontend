@@ -66,7 +66,6 @@ export default function ClassDetails({
             {user?.role!=="STAFF"&&<ContextLink to={classHref('/grades',c)}><Button>Bảng điểm</Button></ContextLink>}
             <TableActions label="Thao tác khác của lớp" items={[
               ...(onEdit?[{key:'edit',label:'Chỉnh sửa lớp',onClick:()=>onEdit(c)}]:[]),
-              ...(user?.role!=='STAFF'?[{key:'exams',label:'Bài kiểm tra',to:contextualHref(classHref('/exams',c),origin)}]:[]),
               {key:'documents',label:'Tài liệu lớp',to:contextualHref(classHref('/documents',c),origin)},
             ]}/>
           </Space>

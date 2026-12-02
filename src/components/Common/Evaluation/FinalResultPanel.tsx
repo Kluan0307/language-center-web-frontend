@@ -284,18 +284,20 @@ export function ResultReasonModal({
 export default function FinalResultPanel({
   classId,
   revision = 0,
+  archive = false,
 }: {
   classId: number;
   revision?: number;
+  archive?: boolean;
 }) {
   const { user } = useAuth();
-  const manager = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const manager = !archive && (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN");
   const [params] = useSearchParams();
   const focused = Number(params.get("enrollmentId"));
   const report = useRemoteResource(evaluationService.preview, {
     classId,
     revision,
-    enabled: true,
+    enabled: !archive,
   });
   const finals = useRemoteResource(finalResultService.list, {
     classId,
@@ -318,12 +320,12 @@ export default function FinalResultPanel({
   );
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
-      <Alert
+      {!archive && <Alert
         type="info"
         showIcon
         title="Kết quả cuối khóa"
         description="Kiểm tra kết quả tạm tính trước khi chốt. Nếu cần sửa dữ liệu sau khi chốt, hãy mở lại kết quả của lớp."
-      />
+      />}
       <Space wrap>
         <Button onClick={reload}>Tải lại kết quả</Button>
         {manager &&
@@ -335,7 +337,20 @@ export default function FinalResultPanel({
       </Space>
       <LoadError error={report.error} reload={report.reload} />
       <LoadError error={finals.error} reload={finals.reload} />
-      <Table
+      {archive ? <Table
+        rowKey="id"
+        loading={finals.loading}
+        dataSource={(finals.data?.results??[]).filter(row=>!focused||row.enrollmentId===focused)}
+        locale={{emptyText:'Chưa có hồ sơ chốt khóa'}}
+        pagination={{pageSize:10}}
+        columns={[
+          {title:'Đăng ký học',dataIndex:'enrollmentId',render:(id:number)=>'#'+id},
+          {title:'Kết quả',render:(_,row)=>row.state==='REOPENED'?'Đã mở lại':labels[row.outcome]},
+          {title:'Người chốt',dataIndex:'confirmedByName'},
+          {title:'Thời gian',dataIndex:'confirmedAt',render:(v:string)=>displayDate(v)},
+          {title:'Chi tiết',render:(_,row)=><Button size="small" onClick={()=>setHistoryId(row.enrollmentId)}>Xem hồ sơ</Button>},
+        ]}
+      /> : <Table
         rowKey="enrollmentId"
         loading={report.loading || finals.loading}
         scroll={{ x: 850 }}
@@ -406,7 +421,7 @@ export default function FinalResultPanel({
             },
           },
         ]}
-      />
+      />}
       {confirm !== null && (
         <ConfirmResult
           key={confirm}

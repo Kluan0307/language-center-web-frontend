@@ -108,17 +108,17 @@ function StudyCard({ study, expanded, onToggle }: {
           {ops && (<>
               <Link to={"/grades?classId=" +
                 e.classId +
-                "&view=evaluation&enrollmentId=" +
+                "&gradingTab=results&enrollmentId=" +
                 e.id +
                 "&branchId=" +
                 e.branchId}>
-                Đánh giá tạm
+                Bảng điểm của lớp
               </Link>
               <Link to={"/grades?classId=" +
                 e.classId +
                 "&view=final&enrollmentId=" +
                 e.id}>
-                Kết quả / lịch sử
+                Hồ sơ chốt khóa
               </Link>
             </>)}
         </Space>

@@ -22,7 +22,7 @@ for (const role of ROLES) {
       assert.equal(canAccess(item, role), expected[role].includes(item.id), item.path);
     }
     const grouped = getNavigationGroups(role).flatMap((group) => group.items);
-    assert.deepEqual(grouped.map((item) => item.id).sort(), [...expected[role]].sort());
+    assert.deepEqual(grouped.map((item) => item.id).sort(), expected[role].filter(id=>!['exams','online'].includes(id)).sort());
   });
 }
 test('unknown roles fail closed', () => {
@@ -95,7 +95,8 @@ for (const role of ROLES) {
     const html = renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/dashboard'] },
       React.createElement(Sidebar)));
     const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((match) => match[1]);
-    assert.deepEqual(links.sort(), [...getNavigation(role).map((item) => item.path), '/dashboard'].sort());
+    const visiblePaths=NAVIGATION.filter(item=>expected[role].includes(item.id)&&!['exams','online'].includes(item.id)).map(item=>item.path);
+    assert.deepEqual(links.sort(), [...visiblePaths, '/dashboard'].sort());
     assert.ok(html.includes('LANGUAGE CENTER'));
     assert.ok(html.includes('aria-current="page"'));
     assert.ok(html.includes('Mở menu tiện ích'));

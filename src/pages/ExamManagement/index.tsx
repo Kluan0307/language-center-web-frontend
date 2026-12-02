@@ -192,7 +192,7 @@ export default function ExamManagement() {
           />)
         )}
       </Card>
-      {classId && (
+      {classId && !binding.loading && !binding.error && !binding.data && (
         <Card title="Quy tắc đánh giá của lớp">
           <EvaluationWorkspace key={classId} classId={classId} policyOnly />
         </Card>

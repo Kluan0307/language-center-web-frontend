@@ -1,7 +1,6 @@
 import ReceiptFollowUp from '../../components/Common/Finance/ReceiptFollowUp';
 import { useListQuery } from '../../hooks/useListQuery';
 import { ContextLink } from '../../components/Common/ContextLink';
-import { RelatedOnlineOrders } from '../../components/Common/Finance/RelatedOnlineOrders';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { App, Button, Card, Descriptions, Drawer, Input, Space, Table, Typography } from 'antd';
@@ -55,7 +54,7 @@ export default function PaymentManagement() {
     const columns: TableColumnsType<PaymentDto> = [
         { title: 'Số phiếu', dataIndex: 'receiptNo', width: 260, render: (v, p) => <Button type="link" style={{ padding: 0, whiteSpace: 'normal', textAlign: 'left' }} onClick={() => setParams(n => { const next = new URLSearchParams(n); next.set('paymentId', String(p.id)); return next; })}>{v || '#' + p.id}</Button> },
         { title: 'Học viên / lớp', width: 220, render: (_, p) => <span>{p.studentId ? <ContextLink to={'/students?studentId=' + p.studentId}>{p.studentName ?? '#' + p.studentId}</ContextLink> : 'Chưa có thông tin học viên'}<br /><Typography.Text type="secondary">{p.className ?? ''}</Typography.Text></span> },
-        { title: 'Nguồn thu', render: (_, p) => p.source === 'ONLINE' && p.onlineOrderId ? <ContextLink to={'/online-payments?orderId=' + p.onlineOrderId + '&branchId=' + p.branchId}>VNPAY online</ContextLink> : p.source === 'DIRECT' ? 'Thu trực tiếp' : 'Cần xác minh' },
+        { title: 'Nguồn thu', render: (_, p) => p.source === 'ONLINE' && p.onlineOrderId ? <ContextLink to={'/online-payments?orderId=' + p.onlineOrderId + '&branchId=' + p.branchId}>Giao dịch thử nghiệm</ContextLink> : p.source === 'DIRECT' ? 'Thu trực tiếp' : 'Cần xác minh' },
         { title: 'Học phí', dataIndex: 'tuitionId', render: (id: number) => <ContextLink to={'/tuition?tuitionId=' + id}>#{id}</ContextLink> },
         { title: 'Thu gốc', dataIndex: 'amount', render: money }, { title: 'Đã đảo', dataIndex: 'voidedAmount', render: money }, { title: 'Đã hoàn', dataIndex: 'refundedAmount', render: money }, { title: 'Còn hiệu lực', dataIndex: 'availableAmount', render: money }, { title: 'Phương thức', dataIndex: 'paymentMethod', render: (v: PaymentDto['paymentMethod']) => METHOD_LABELS[v] },
         { title: 'Mã giao dịch', dataIndex: 'referenceCode', render: v => v || '—' }, { title: 'Thời gian thu', dataIndex: 'paidAt', render: (v: string) => displayDate(v) },
@@ -88,7 +87,7 @@ export default function PaymentManagement() {
                     { key: 'student', label: 'Học viên', children: bill.data.studentName || '#' + bill.data.studentId }, { key: 'class', label: 'Lớp gốc', children: bill.data.className || '#' + bill.data.classId },
                     { key: 'branch', label: 'Chi nhánh', children: branchLabel(branches.data, detail.data.branchId) },
                 ]}/>}
-    <ReceiptDetails receipt={detail.data}/><ReceiptFollowUp receipt={detail.data}/><Space wrap style={{ marginTop: 16, marginBottom: 16 }}><ContextLink to={"/tuition?tuitionId=" + detail.data.tuitionId + "&branchId=" + detail.data.branchId}>Mở khoản học phí</ContextLink>{bill.data && <ContextLink to={"/students?studentId=" + bill.data.studentId}>Hồ sơ học viên</ContextLink>}</Space><Typography.Title level={5}>Giao dịch online liên quan</Typography.Title><RelatedOnlineOrders key={detail.data.id} receiptId={detail.data.id} branchId={detail.data.branchId}/><Typography.Paragraph type="secondary">Đảo/hoàn phiếu điều chỉnh sổ thu của trung tâm; không đồng nghĩa VNPAY đã hoàn tiền về ngân hàng.</Typography.Paragraph>
+    <ReceiptDetails receipt={detail.data}/><ReceiptFollowUp receipt={detail.data}/><Space wrap style={{ marginTop: 16, marginBottom: 16 }}><ContextLink to={"/tuition?tuitionId=" + detail.data.tuitionId + "&branchId=" + detail.data.branchId}>Mở khoản học phí</ContextLink>{bill.data && <ContextLink to={"/students?studentId=" + bill.data.studentId}>Hồ sơ học viên</ContextLink>}</Space>{detail.data.source==='ONLINE'&&<Typography.Paragraph type="secondary">Điều chỉnh phiếu chỉ cập nhật sổ thu của trung tâm.</Typography.Paragraph>}
     {canAdjustTuition(user?.role) && detail.data.status === 'PAID' && detail.data.availableAmount > 0 && <Space style={{ marginTop: 16 }} wrap>
      {detail.data.voidedAmount === 0 && detail.data.refundedAmount === 0 && <Button danger onClick={() => setOperation({ target: { kind: 'VOID', tuitionId: detail.data!.tuitionId, paymentId: detail.data!.id } })}>Đảo phiếu thu nhầm</Button>}
      <Button disabled={!bill.data || bill.data.credit <= 0} onClick={() => setOperation({ target: { kind: 'REFUND', tuitionId: detail.data!.tuitionId, paymentId: detail.data!.id } })}>Hoàn tiền</Button>

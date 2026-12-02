@@ -62,9 +62,11 @@ export default function GradeManagement() {
     });
   const classes = useRemoteResource(classService.all, { branchId });
   const binding = useRemoteResource(gradingService.binding, {classId});
-  const view=gradeView(params.get("view"),examId,!!binding.data);
-  const legacy=view==="grades" && (!!examId || params.get("view")==="grades" || !binding.loading&&!binding.error);
-  const exams = useRemoteResource(examService.forClass, { classId:legacy?classId:null });
+  const bound=!!binding.data;
+  const view=gradeView(params.get("view"),examId,bound);
+  const scopeReady=!binding.loading&&!binding.error;
+  const legacy=scopeReady&&view==="grades";
+  const exams = useRemoteResource(examService.forClass, { classId:scopeReady&&!bound?classId:null });
   const selected = useRemoteResource(examService.detail, { id: legacy?examId:null });
   const valid = legacy && selected.data?.classId === classId;
   const grades = useRemoteResource(gradeService.list, {
@@ -90,7 +92,7 @@ export default function GradeManagement() {
   return (
     <ManagementLayout
       title={admin ? "Bảng điểm & đánh giá" : "Bảng điểm"}
-      description="Nhập điểm đúng thang, theo dõi người nhập và lịch sử cập nhật."
+      description="Chọn lớp để nhập kết quả, gửi duyệt và theo dõi công bố."
       actions={
         <Button
           onClick={() => {
@@ -143,7 +145,7 @@ export default function GradeManagement() {
               ])
             }
           />
-          {legacy && <Select
+          {legacy && !bound && <Select
             className="filter"
             style={{ minWidth: 280 }}
             placeholder="Chọn bài kiểm tra"
@@ -167,10 +169,15 @@ export default function GradeManagement() {
         <LoadError error={exams.error} reload={exams.reload} />
         {!classId ? (
           <Alert type="info" showIcon title="Chọn lớp để xem bảng điểm" />
-        ) : !params.get("view") && !examId && (binding.loading || binding.error) ? (
+        ) : !scopeReady ? (
           <Alert type="info" showIcon title={binding.loading?"Đang kiểm tra quy chế của lớp…":"Chưa xác minh được quy chế; hãy tải lại trước khi chọn bảng điểm."}/>
         ) : (
-          <GradeWorkspaceTabs key={classId} bound={!!binding.data}
+          <>
+          {bound&&view!=="schemes"&&<Space wrap style={{marginBottom:16}}>
+            <Button onClick={()=>updateScope({view:'schemes'},['examId','enrollmentId'])}>Về bảng điểm của lớp</Button>
+            {view==='grades'&&<Tag>Bản gốc để đối chiếu</Tag>}
+          </Space>}
+          <GradeWorkspaceTabs key={classId} bound={bound} hasLegacy={!!exams.data?.length}
             activeKey={view}
             onChange={(view) =>
               setParams((p) => {
@@ -180,24 +187,25 @@ export default function GradeManagement() {
               })
             }
             items={[
-              {key:"schemes",label:"Đánh giá theo quy chế",children:<GradingWorkspace key={classId} revision={evaluationRevision} classId={classId} schoolClass={classes.data?.find(c=>c.id===classId)}/>},
+              {key:"schemes",label:"Quy chế & bảng điểm",children:<GradingWorkspace key={classId} revision={evaluationRevision} classId={classId} schoolClass={classes.data?.find(c=>c.id===classId)}/>},
               {
                 key: "final",
-                label: "Kết quả chính thức",
+                label: "Hồ sơ chốt khóa",
                 children: (
                   <FinalResultPanel
                     key={classId}
                     classId={classId}
                     revision={evaluationRevision}
+                    archive={bound}
                   />
                 ),
               },
               {
                 key: "grades",
-                label: "Điểm theo bài kiểm tra",
+                label: "Điểm trước chuyển đổi",
                 children: (
                   <>
-                    {valid && examId && <StudentPublicationPanel key={examId+"-"+evaluationRevision} examId={examId}/>}
+                    {!bound && valid && examId && <StudentPublicationPanel key={examId+"-"+evaluationRevision} examId={examId}/>}
                     <LoadError
                       error={selected.error}
                       reload={selected.reload}
@@ -299,7 +307,7 @@ export default function GradeManagement() {
                                 width: 220,
                                 render: (_, r) => (
                                   <Space wrap>
-                                    {((admin && r.grade) ||
+                                    {!bound&&((admin && r.grade) ||
                                       (!admin &&
                                         r.active &&
                                         selected.data!.examDate <=
@@ -344,7 +352,7 @@ export default function GradeManagement() {
               },
               {
                 key: "evaluation",
-                label: "Đánh giá theo cách cũ",
+                label: "Quy tắc điểm trước chuyển đổi",
                 children: (
                   <EvaluationWorkspace
                     key={classId}
@@ -355,9 +363,10 @@ export default function GradeManagement() {
               },
             ]}
           />
+          </>
         )}
       </Card>
-      {editing && valid && selected.data && (
+      {!bound && editing && valid && selected.data && (
         <GradeForm
           exam={selected.data}
           studentId={editing.studentId}

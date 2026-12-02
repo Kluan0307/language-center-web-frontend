@@ -5,7 +5,7 @@ export function managementPriorities(role?:Role){
  return [
  ...(manager?[{title:'Duyệt và xác nhận',items:[{key:'grades',label:'Bảng điểm chờ duyệt',action:'Kiểm tra bảng điểm'},{key:'documents',label:'Tài liệu cần xử lý',action:'Kiểm tra tài liệu'}]}]:[]),
  {title:'Vận hành và hỗ trợ',items:[{key:'enrollment',label:manager?'Ngoại lệ đầu vào / đồng bộ học phí':'Đăng ký chờ đồng bộ học phí',action:'Mở đăng ký cần xử lý'},{key:'leads',label:'Khách hàng cần tiếp nhận',action:'Tiếp nhận khách hàng'},{key:'support',label:'Hỗ trợ chờ trung tâm phản hồi',action:'Mở yêu cầu chờ phản hồi'},...(manager?[{key:'attendance',label:'Buổi cần điểm danh',action:'Kiểm tra buổi học'},{key:'internal-support',label:'Hỗ trợ nội bộ chờ xử lý',action:'Mở hỗ trợ nội bộ'}]:[])]},
- {title:'Tài chính cần theo dõi',items:[{key:'tuition',label:'Khoản học phí quá hạn',action:'Xem khoản quá hạn'},{key:'online',label:'Giao dịch cần kiểm tra',action:manager?'Đối soát giao dịch':'Xem giao dịch cần kiểm tra'}]}
+ {title:'Tài chính cần theo dõi',items:[{key:'tuition',label:'Khoản học phí quá hạn',action:'Xem khoản quá hạn'}]}
  ];
 }
 export function taskInstruction(type:string,state:string,role?:Role){

@@ -3,7 +3,6 @@ import {managementClasses} from '../../services/managementOptions';
 import EnrollmentTuition from './EnrollmentTuition';
 import {effectiveBranch,scopeLabel as managementScopeLabel} from '../../utils/managementScope';
 import { ContextLink } from '../../components/Common/ContextLink';
-import { RelatedOnlineOrders } from '../../components/Common/Finance/RelatedOnlineOrders';
 import TableActions from '../../components/Common/TableActions';
 import { useListQuery } from "../../hooks/useListQuery";
 import { useEffect, useState } from "react";
@@ -330,7 +329,7 @@ function TuitionList() {
                     children: <TuitionTag tuition={t}/>,
                 },
             ]}/>
-        <Typography.Title level={5}>Thanh toán trực tuyến</Typography.Title><RelatedOnlineOrders key={t.id} tuitionId={t.id} branchId={t.branchId}/><Space wrap style={{ marginTop: 16, marginBottom: 16 }}><ContextLink to={"/online-payments?tuitionId=" + t.id + "&branchId=" + t.branchId}>Tất cả giao dịch online</ContextLink><ContextLink to={"/payments?tuitionId=" + t.id + "&branchId=" + t.branchId}>Tất cả phiếu thu</ContextLink></Space>
+        <Space wrap style={{ marginTop: 16, marginBottom: 16 }}><ContextLink to={"/payments?tuitionId=" + t.id + "&branchId=" + t.branchId}>Tất cả phiếu thu</ContextLink></Space>
             <TuitionLedgerHistory id={t.id} version={t.version}/>
             {t.adjustedAt && (<>
                 <Typography.Title level={5}>
