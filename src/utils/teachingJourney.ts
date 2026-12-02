@@ -16,5 +16,5 @@ export function classHref(page:string,c:{id:number;branchId:number},date?:string
 export function attendanceAction(session:Pick<ClassSession,'status'|'sessionDate'|'canAttend'>,today:string){
   if(session.status==='CANCELLED')return {enabled:false,label:'Buổi đã hủy',reason:'Buổi đã hủy không nhận điểm danh.'};
   if(session.sessionDate>today)return {enabled:false,label:'Chưa đến ngày học',reason:'Điểm danh mở từ ngày học; có thể xem chi tiết buổi.'};
-  return {enabled:true,label:session.canAttend?'Điểm danh':'Xem điểm danh',reason:''};
+  return {enabled:true,label:session.canAttend?(session.status==='COMPLETED'?'Sửa điểm danh':'Điểm danh'):'Xem điểm danh',reason:''};
 }

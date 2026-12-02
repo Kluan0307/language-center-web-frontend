@@ -1,6 +1,6 @@
 import GradingCompletionPanel from './GradingCompletionPanel';
 import {gradingTransitionService} from '../../../services/gradingTransitionService';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {Alert,App,Button,Card,Drawer,Form,Input,Modal,Select,Space,Table,Tag,Typography} from 'antd';
 import {useRemoteResource} from '../../../hooks/useRemoteResource';
 import {useAuth} from '../../../hooks/useAuth';
@@ -19,14 +19,14 @@ function ConversionEditor({onClose,onSaved}:{onClose:()=>void;onSaved:()=>void})
  return <Modal open title="Bảng quy đổi TOEIC theo đề" width={720} onCancel={onClose} onOk={()=>void save()} confirmLoading={busy} destroyOnHidden><Form form={form} layout="vertical"><Alert type="info" showIcon title="Dùng bảng đi kèm đề và ghi nguồn. Hệ thống không cung cấp bảng quy đổi chung cho mọi đề." style={{marginBottom:16}}/><Form.Item name="code" label="Mã bảng" rules={[{required:true,pattern:/^[A-Z][A-Z0-9_]{0,39}$/}]}><Input placeholder="Mã viết hoa, không dấu cách"/></Form.Item><Form.Item name="name" label="Tên đề/bảng" rules={[{required:true,max:160}]}><Input/></Form.Item><Form.Item name="reference" label="Nguồn và thông tin phiên bản đề" rules={[{required:true,min:3,max:1000}]}><Input.TextArea rows={2}/></Form.Item><Form.Item name="csv" label="CSV không có tiêu đề · 101 dòng: số câu đúng,Listening,Reading" rules={[{required:true}]}><Input.TextArea rows={10} placeholder="Dán bảng theo đề: mỗi số câu đúng từ 0 đến 100 có một dòng."/></Form.Item></Form></Modal>;
 }
 
-export default function GradingResultsPanel({classId,revision,onStateChange,onSaved}:{classId:number;revision:number;onStateChange:(state:string|null)=>void;onSaved:()=>void}){
+export default function GradingResultsPanel({classId,revision,onSaved}:{classId:number;revision:number;onSaved:()=>void}){
  const {user}=useAuth();const manager=user?.role==='SUPER_ADMIN'||user?.role==='ADMIN';const {message}=App.useApp();
  const data=useRemoteResource(gradingOutcomeService.preview,{classId,revision});const history=useRemoteResource(gradingOutcomeService.history,{classId});const tables=useRemoteResource(gradingService.conversions,{});
  const [search,setSearch]=useState('');const [filter,setFilter]=useState<string>();const [exporting,setExporting]=useState(false);
  const [detail,setDetail]=useState<ResultRow|null>(null);const [pending,setPending]=useState<{action:WorkflowAction;preview:ResultPreview;requestId:string}|null>(null);const [reason,setReason]=useState('');const [busy,setBusy]=useState(false);const [historyOpen,setHistoryOpen]=useState(false);const [conversionOpen,setConversionOpen]=useState(false);
- const state=data.data?.workflow.state??'DRAFT';useEffect(()=>{onStateChange(data.data?.workflow.state??null);},[data.data,onStateChange]);
+ const state=data.data?.workflow.state??'DRAFT';
  function open(action:WorkflowAction){if(!data.data)return;setReason('');setPending({action,preview:data.data,requestId:crypto.randomUUID()});}
- async function apply(){if(!pending||reason.trim().length<3){message.error('Nhập lý do ít nhất 3 ký tự.');return;}setBusy(true);try{const p=await gradingOutcomeService.action(classId,pending.action,{requestId:pending.requestId,expectedRevision:pending.preview.workflow.revision,fingerprint:pending.preview.fingerprint,reason});onStateChange(p.workflow.state);setPending(null);data.reload();history.reload();onSaved();message.success('Đã cập nhật trạng thái kết quả.');}catch(e){message.error(getErrorMessage(e));data.reload();}finally{setBusy(false);}}
+ async function apply(){if(!pending||reason.trim().length<3){message.error('Nhập lý do ít nhất 3 ký tự.');return;}setBusy(true);try{await gradingOutcomeService.action(classId,pending.action,{requestId:pending.requestId,expectedRevision:pending.preview.workflow.revision,fingerprint:pending.preview.fingerprint,reason});setPending(null);data.reload();history.reload();onSaved();message.success('Đã cập nhật trạng thái kết quả.');}catch(e){message.error(getErrorMessage(e));data.reload();}finally{setBusy(false);}}
  async function download(published:boolean){setExporting(true);try{await gradingTransitionService.export(classId,published);}catch(e){message.error(getErrorMessage(e));}finally{setExporting(false);}}
  const available:WorkflowAction[]=['DRAFT','REJECTED'].includes(state)?['SUBMIT']:state==='SUBMITTED'?(manager?['APPROVE','REJECT','REOPEN']:[]):state==='APPROVED'?(manager?['PUBLISH','REJECT','REOPEN']:[]):state==='PUBLISHED'?(manager?['RETRACT','REOPEN']:[]):state==='RETRACTED'&&manager?['REOPEN']:[];
  return <Card title="Tổng hợp và công bố kết quả" extra={<Space wrap><Button onClick={()=>{data.reload();history.reload();}}>Tính lại</Button><Button onClick={()=>{history.reload();setHistoryOpen(true);}}>Lịch sử duyệt</Button>{user?.role==='SUPER_ADMIN'&&<Button onClick={()=>setConversionOpen(true)}>Bảng quy đổi TOEIC</Button>}</Space>}>
