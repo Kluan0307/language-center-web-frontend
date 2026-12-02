@@ -6,7 +6,7 @@ export interface GradingComponent {code:string;name:string;required:boolean;minS
 export interface GradingSpec {kind:GradingKind;components:GradingComponent[];passPercent:number|null;minAttendancePercent:number|null;targetScore?:number|null;minimumSkillScore?:number|null}
 export interface GradingTemplate {id:string;code:GradingKind;revision:number;name:string;spec:GradingSpec}
 export interface GradingBinding {classId:number;branchId:number;courseId:number;revision:number;templateId:string;name:string;spec:GradingSpec;locked:boolean;assignedAt:string}
-export interface GradingActivity {id:number;classId:number;name:string;date:string;components:string[];rosterFrozen:boolean;rosterSize:number;version:number;retakeOf:number|null;conversionId:number|null}
+export interface GradingActivity {id:number;classId:number;name:string;date:string;components:string[];rosterFrozen:boolean;rosterSize:number;version:number;retakeOf:number|null;conversionId:number|null;classSessionId?:number|null}
 export interface GradingMark {studentId:number;component:string;version:number;status:MarkStatus;score:number|null;level:ObservationLevel|null;comment:string|null;enteredBy:number;updatedAt:string;rawScore:number|null;conversionId:number|null}
 export interface GradingCandidate {studentId:number;studentName:string;enrollmentId:number}
 export interface GradingSheet {binding:GradingBinding;activity:GradingActivity;students:GradingCandidate[];records:GradingMark[]}
@@ -14,13 +14,14 @@ export interface CourseGradingDefault {courseId:number;branchId:number;templateI
 export interface GradingEvent {id:number;kind:string;actorId:number;occurredAt:string;reason:string}
 const base='/teaching/grading';
 export const gradingService={
+ async activities({classId}:{classId:number},signal?:AbortSignal){return(await api.get<GradingActivity[]>(base+'/classes/'+classId+'/activities',{signal})).data;},
  async binding({classId}:{classId:number|null},signal?:AbortSignal){return classId===null?null:(await api.get<GradingBinding|null>(base+'/classes/'+classId+'/binding',{signal})).data||null;},
  async workspace({classId}:{classId:number;revision?:number},signal?:AbortSignal){const [templates,binding,activities]=await Promise.all([api.get<GradingTemplate[]>(base+'/templates',{signal}),api.get<GradingBinding|null>(base+'/classes/'+classId+'/binding',{signal}),api.get<GradingActivity[]>(base+'/classes/'+classId+'/activities',{signal})]);return {templates:templates.data,binding:binding.data||null,activities:activities.data};},
  async assign(classId:number,templateId:string,expectedRevision:number,reason:string){return (await api.put<GradingBinding>(base+'/classes/'+classId+'/binding',{templateId,expectedRevision,reason})).data;},
  async revise(data:{code:GradingKind;expectedRevision:number;name:string;spec:GradingSpec;reason:string}){return(await api.post<GradingTemplate>(base+'/templates',data)).data;},
  async courseDefault(courseId:number,branchId:number){return(await api.get<CourseGradingDefault|null>(base+'/course-default',{params:{courseId,branchId}})).data||null;},
  async setDefault(data:{courseId:number;branchId:number;templateId:string;expectedRevision:number;reason:string}){return(await api.put<CourseGradingDefault>(base+'/course-default',data)).data;},
- async create(classId:number,data:{name:string;date:string;components:string[];retakeOf?:number;conversionId?:number;studentIds?:number[]}){return(await api.post<GradingActivity>(base+'/classes/'+classId+'/activities',data)).data;},
+ async create(classId:number,data:{name:string;classSessionId:number;components:string[];retakeOf?:number;conversionId?:number;studentIds?:number[]}){return(await api.post<GradingActivity>(base+'/classes/'+classId+'/activities',data)).data;},
  async sheet({classId,id}:{classId:number;id:number|null},signal?:AbortSignal):Promise<GradingSheet|null>{return id===null?null:(await api.get<GradingSheet>(base+'/classes/'+classId+'/activities/'+id+'/sheet',{signal})).data;},
  async save(classId:number,id:number,data:{records:{studentId:number;component:string;expectedVersion:number|null;status:MarkStatus;score:number|null;level:ObservationLevel|null;comment:string|null;rawScore?:number|null}[];reason:string}){return(await api.put<GradingSheet>(base+'/classes/'+classId+'/activities/'+id+'/marks',data)).data;},
  async conversions(_params:object={},signal?:AbortSignal){return(await api.get<GradingConversion[]>(base+'/conversions',{signal})).data;},

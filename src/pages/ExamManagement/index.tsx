@@ -4,7 +4,6 @@ import {useListQuery} from '../../hooks/useListQuery';
 import TableActions from '../../components/Common/TableActions';
 import EvaluationWorkspace from "../../components/Common/Evaluation/EvaluationWorkspace";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { Alert, App, Button, Card, Select, Table, Typography } from "antd";
 import {
   ManagementLayout,
@@ -16,9 +15,10 @@ import { useBranches } from "../../hooks/useBranches";
 import { useRemoteResource } from "../../hooks/useRemoteResource";
 import { classService } from "../../services/academicService";
 import { examService } from "../../services/teachingService";
-import { positiveId } from "../../utils/admissions";
+import {gradingService} from '../../services/gradingService';
 import { getErrorMessage } from "../../utils/apiErrors";
 import { displayDate } from "../../utils/display";
+import {classHref} from '../../utils/teachingJourney';
 import ExamForm from "./ExamForm";
 import type { ExamDto, ExamQuery } from "../../types/teaching";
 async function load(
@@ -31,9 +31,9 @@ export default function ExamManagement() {
   const { user } = useAuth();
   const { message } = App.useApp();
   const branches = useBranches();
-  const [params, setParams] = useSearchParams();
-  const classId = positiveId(params.get("classId"));
   const [query, setQuery] = useListQuery<ExamQuery>([]);
+  const { classId } = query;
+  const binding = useRemoteResource(gradingService.binding, {classId:classId??null});
   const classes = useRemoteResource(classService.all, {
     branchId: query.branchId,
   });
@@ -68,7 +68,7 @@ export default function ExamManagement() {
           <Button
             type="primary"
             disabled={
-              classes.loading || !!classes.error || !classes.data?.length
+              classes.loading || !!classes.error || !classes.data?.length || !!binding.data || (!!classId&&binding.loading)
             }
             onClick={() => setForm({ editing: null })}
           >
@@ -78,6 +78,9 @@ export default function ExamManagement() {
       }
     >
       <LoadError error={list.error} reload={list.reload} />
+      {classId&&binding.data&&<Alert type="info" showIcon title={'Lớp dùng quy chế '+binding.data.name}
+        description="Tạo bài theo buổi học, nhập kết quả và gửi duyệt trong mục Đánh giá theo quy chế."
+        action={<ContextLink to={'/grades?classId='+classId+'&view=schemes'}><Button type="primary">Mở đánh giá</Button></ContextLink>}/>}
       <Card>
         <Filters>
           <BranchFilter
@@ -85,8 +88,7 @@ export default function ExamManagement() {
             loading={branches.loading}
             value={query.branchId}
             onChange={(branchId) => {
-              setQuery((q) => ({ ...q, branchId, page: 0 }));
-              setParams(p=>{const n=new URLSearchParams(p);for(const k of ["classId"])n.delete(k);return n;});
+              setQuery((q) => ({ ...q, branchId, classId: undefined, page: 0 }));
             }}
           />
           <Select
@@ -107,8 +109,7 @@ export default function ExamManagement() {
               label: c.code + " · " + c.name,
             }))}
             onChange={(id: number | undefined) => {
-              setParams(id ? { classId: String(id) } : {});
-              setQuery((q) => ({ ...q, page: 0 }));
+              setQuery((q) => ({ ...q, classId: id, page: 0 }));
             }}
           />
           <Typography.Text type="secondary">
@@ -138,9 +139,12 @@ export default function ExamManagement() {
               },
               { title: "Loại", dataIndex: "examType" },
               {
-                title: "Ngày",
+                title: "Buổi kiểm tra",
                 dataIndex: "examDate",
-                render: (v: string) => displayDate(v, false),
+                render: (v: string, exam) => exam.classSessionId
+                  ? <ContextLink to={classHref(user?.role==='TEACHER'?'/my-schedule':'/schedule',
+                    {id:exam.classId,branchId:exam.branchId},v)+'&sessionId='+exam.classSessionId}>{displayDate(v,false)}</ContextLink>
+                  : displayDate(v,false),
               },
               { title: "Trọng số gợi ý", dataIndex: "weight" },
               { title: "Điểm tối đa", dataIndex: "maxScore" },
@@ -149,7 +153,9 @@ export default function ExamManagement() {
                 key: "actions",
                 fixed: "right",
                 width: 160,
-                render: (_, e) => (
+                render: (_, e) => binding.data && e.classId===classId ? (
+                  <Typography.Text type="secondary">Bản gốc để đối chiếu</Typography.Text>
+                ) : (
                   <TableActions items={[
     {
         key: "action-1", label: "Sửa", onClick: () => setForm({
@@ -199,8 +205,7 @@ export default function ExamManagement() {
           onClose={() => setForm(null)}
           onSaved={(exam) => {
             setForm(null);
-            setParams({ classId: String(exam.classId) });
-            setQuery((q) => ({ ...q, page: 0 }));
+            setQuery((q) => ({ ...q, classId: exam.classId, page: 0 }));
             list.reload();
             message.success("Đã lưu bài kiểm tra.");
           }}

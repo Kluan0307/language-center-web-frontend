@@ -4,6 +4,7 @@ import {useLocation} from 'react-router-dom';
 import {ClassNextSteps} from '../../components/Common/ClassNextSteps';
 import {classHref} from '../../utils/teachingJourney';
 import ClassWorkspaceTabs from './ClassWorkspaceTabs';
+import ClassAssessments from './ClassAssessments';
 import {ContextLink} from '../../components/Common/ContextLink';
 import ClassClosurePanel from "../../components/Common/Evaluation/ClassClosurePanel";
 import { ClassDurationPanel } from "../../components/Common/Placement/DurationPanel";
@@ -72,6 +73,7 @@ export default function ClassDetails({
           {detail.data&&<ClassNextSteps detail={detail.data}/>}
           <ClassWorkspaceTabs manager={user?.role==='ADMIN'||user?.role==='SUPER_ADMIN'}
             items={[
+              ...(user?.role!=='STAFF'?[{key:'assessments',label:'Bài kiểm tra',children:<ClassAssessments id={id} branchId={c.branchId} teacher={teacher}/>}]:[]),
               {
                 key: "closure",
                 label: "Đóng / mở lại lớp",

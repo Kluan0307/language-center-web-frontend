@@ -13,6 +13,6 @@ export const gradingTransitionService={
  async apply(classId:number,data:{requestId:string;plan:LegacyPlan;fingerprint:string;reason:string}){return(await api.post(base+classId+'/legacy/apply',data)).data;},
  async completion({classId}:{classId:number;revision?:number},signal?:AbortSignal){return(await api.post<CompletionPreview>(base+classId+'/completion/preview',undefined,{signal})).data;},
  async confirm(classId:number,data:{requestId:string;fingerprint:string;reason:string}){return(await api.post<ClassFinals>(base+classId+'/completion/confirm',data)).data;},
- async edit(classId:number,id:number,data:{expectedVersion:number;name:string;date:string;reason:string}){return(await api.patch<GradingActivity>(base+classId+'/activities/'+id,data)).data;},
+ async edit(classId:number,id:number,data:{expectedVersion:number;name:string;classSessionId?:number;reason:string}){return(await api.patch<GradingActivity>(base+classId+'/activities/'+id,data)).data;},
  async export(classId:number,published:boolean){const blob=(await api.get<Blob>(base+classId+'/export',{params:{published},responseType:'blob'})).data;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`bang-diem-${classId}-${published?'cong-bo':'nhap'}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
 };

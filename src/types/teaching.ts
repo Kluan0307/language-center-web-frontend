@@ -4,8 +4,8 @@ export interface AttendanceRow {enrollmentId:number;studentId:number;studentName
 export interface AttendanceSheet {sessionId:number;version:number;sessionStatus:'SCHEDULED'|'COMPLETED'|'CANCELLED';startTime:string|null;endTime:string|null;teacherName:string|null;canEdit:boolean;correctionRequired:boolean;canViewClassHistory:boolean;classId:number;className:string;sessionDate:string;records:AttendanceRow[]}
 export interface AttendanceHistory {sessionDate:string;present:number;absent:number;late:number}
 export interface AttendanceSummary {enrollmentId:number;studentId:number;studentName:string;present:number;absent:number;late:number;totalSessions:number;participationRate:number}
-export interface ExamDto {version:number;id:number;branchId:number;classId:number;name:string;examType:string;examDate:string;weight:number;maxScore:number}
-export interface ExamRequest {classId:number;name:string;examType:string;examDate:string;weight:number;maxScore:number}
+export interface ExamDto {version:number;id:number;branchId:number;classId:number;name:string;examType:string;examDate:string;weight:number;maxScore:number;classSessionId?:number|null}
+export interface ExamRequest {classId:number;name:string;examType:string;examDate?:string;weight:number;maxScore:number;classSessionId?:number}
 export interface ExamQuery extends PageQuery {branchId?:number;classId?:number}
 export interface GradeDto {id:number;examId:number;studentId:number;studentName:string;score:number;enteredBy:number;enteredByName:string;enteredAt:string;lastModifiedBy:number|null;lastModifiedByName:string|null;lastModifiedAt:string|null;modificationReason:string|null;comment:string|null;studentComment?:string|null}
 export interface GradeChange {oldScore:number;newScore:number;modifiedBy:number;modifiedByName:string;modifiedAt:string;reason:string|null}
